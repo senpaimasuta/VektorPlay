@@ -652,6 +652,94 @@
         <source>F11 fullscreen · S screenshot · R record · F9 save replay · T translate · E picture mode · P mini window · M studio / game mode · Tab settings · H hide · Esc back</source>
         <translation>F11 tam ekran · S ekran görüntüsü · R kayıt · F9 tekrarı kaydet · T çeviri · E görüntü modu · P mini pencere · M stüdyo / oyun modu · Tab sekmeler · H gizle · Esc geri</translation>
     </message>
+    <message>
+        <source>RTX Video Super Resolution off</source>
+        <translation>RTX Video Süper Çözünürlük kapalı</translation>
+    </message>
+    <message>
+        <source>Smart SR on (RTX Video Super Resolution)</source>
+        <translation>Akıllı SR açık (RTX Video Süper Çözünürlük)</translation>
+    </message>
+    <message>
+        <source>RTX Video Super Resolution on</source>
+        <translation>RTX Video Süper Çözünürlük açık</translation>
+    </message>
+    <message>
+        <source>RTX Video Super Resolution</source>
+        <translation>RTX Video Süper Çözünürlük</translation>
+    </message>
+    <message>
+        <source>Original</source>
+        <translation>Orijinal</translation>
+    </message>
+    <message>
+        <source>The graphics card's AI upscaler (NVIDIA RTX) rebuilds detail and removes compression artifacts. Shortcut: V</source>
+        <translation>Ekran kartının yapay zeka ölçekleyicisi (NVIDIA RTX) detayı yeniden oluşturur ve sıkıştırma bozulmalarını temizler. Kısayol: V</translation>
+    </message>
+    <message>
+        <source>Smart SR scales the picture down first and lets RTX VSR rebuild it at full size. Use this when your screen has the same resolution as the capture (e.g. 1080p card on a 1080p monitor).</source>
+        <translation>Akıllı SR görüntüyü önce küçültür, sonra RTX VSR ile tam boyutta yeniden oluşturur. Ekranınız capture ile aynı çözünürlükteyse bunu kullanın (ör. 1080p kart + 1080p monitör).</translation>
+    </message>
+    <message>
+        <source>RTX VSR enlarges the picture to your screen's resolution. It only works when the screen is larger than the capture (e.g. 1080p card on a 1440p or 4K monitor).</source>
+        <translation>RTX VSR görüntüyü ekranınızın çözünürlüğüne büyütür. Sadece ekran capture'dan büyükse çalışır (ör. 1080p kart + 1440p veya 4K monitör).</translation>
+    </message>
+    <message>
+        <source>Rebuild from</source>
+        <translation>Şuradan yeniden oluştur</translation>
+    </message>
+    <message>
+        <source>900p (light)</source>
+        <translation>900p (hafif)</translation>
+    </message>
+    <message>
+        <source>810p</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <source>720p (recommended)</source>
+        <translation>720p (önerilen)</translation>
+    </message>
+    <message>
+        <source>540p (strong)</source>
+        <translation>540p (güçlü)</translation>
+    </message>
+    <message>
+        <source>Compare (left: original, right: AI)</source>
+        <translation>Karşılaştır (sol: orijinal, sağ: yapay zeka)</translation>
+    </message>
+    <message>
+        <source>Not available on this PC: %1</source>
+        <translation>Bu bilgisayarda kullanılamıyor: %1</translation>
+    </message>
+    <message>
+        <source>needs Windows and a D3D11 video driver</source>
+        <translation>Windows ve D3D11 video sürücüsü gerekir</translation>
+    </message>
+    <message>
+        <source>No NVIDIA RTX graphics card found (%1). The picture is scaled normally.</source>
+        <translation>NVIDIA RTX ekran kartı bulunamadı (%1). Görüntü normal ölçeklenir.</translation>
+    </message>
+    <message>
+        <source>Active on %1 · %2 → %3 · %4 ms</source>
+        <translation>%1 üzerinde etkin · %2 → %3 · %4 ms</translation>
+    </message>
+    <message>
+        <source>Your screen has the same resolution as the capture, so there is nothing to enlarge. Use Smart SR.</source>
+        <translation>Ekranınız capture ile aynı çözünürlükte, büyütülecek bir şey yok. Akıllı SR'yi kullanın.</translation>
+    </message>
+    <message>
+        <source>Starting...</source>
+        <translation>Başlatılıyor...</translation>
+    </message>
+    <message>
+        <source>Requires an RTX 20 series or newer card and a current driver. In the NVIDIA App turn on Graphics &gt; RTX Video Enhancement &gt; Super Resolution; the quality level (1-4) is also chosen there. Adds about one frame of delay.</source>
+        <translation>RTX 20 serisi veya daha yeni bir kart ve güncel sürücü gerekir. NVIDIA Uygulaması'nda Grafikler &gt; RTX Video Geliştirme &gt; Süper Çözünürlük'ü açın; kalite seviyesi (1-4) de oradan seçilir. Yaklaşık bir kare gecikme ekler.</translation>
+    </message>
+    <message>
+        <source>F11 fullscreen · S screenshot · R record · F9 save replay · T translate · V RTX VSR · E picture mode · P mini window · M studio / game mode · Tab settings · H hide · Esc back</source>
+        <translation>F11 tam ekran · S ekran görüntüsü · R kayıt · F9 tekrarı kaydet · T çeviri · V RTX VSR · E görüntü modu · P mini pencere · M stüdyo / oyun modu · Tab sekmeler · H gizle · Esc geri</translation>
+    </message>
 </context>
 <context>
     <name>ClipExtractor</name>

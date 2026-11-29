@@ -45,6 +45,10 @@ Rectangle {
         property bool translateOn: false
         property bool studioMode: true
         property int sideTab: 0
+        property int vsrMode: 0        // 0 off, 1 RTX VSR, 2 Smart SR
+        property int vsrLastMode: 2
+        property real vsrSmartScale: 0.6667
+        property bool vsrCompare: false
     }
 
     MediaDevices { id: devices }
@@ -431,6 +435,17 @@ Rectangle {
             Chiaki.window.showFullScreen();
     }
 
+    function toggleVsr() {
+        if (store.vsrMode > 0) {
+            store.vsrLastMode = store.vsrMode;
+            store.vsrMode = 0;
+            showStatus(qsTr("RTX Video Super Resolution off"));
+        } else {
+            store.vsrMode = store.vsrLastMode > 0 ? store.vsrLastMode : 2;
+            showStatus(store.vsrMode === 2 ? qsTr("Smart SR on (RTX Video Super Resolution)") : qsTr("RTX Video Super Resolution on"));
+        }
+    }
+
     function toggleStudio() {
         store.studioMode = !store.studioMode;
         panelOpen = false;
@@ -516,6 +531,8 @@ Rectangle {
             event.accepted = true; break;
         case Qt.Key_M:
             toggleStudio(); event.accepted = true; break;
+        case Qt.Key_V:
+            toggleVsr(); event.accepted = true; break;
         case Qt.Key_F9:
             saveReplay(); event.accepted = true; break;
         case Qt.Key_P:
@@ -538,7 +555,7 @@ Rectangle {
         // Live sound goes through AudioPassthrough (low latency, drift-free); the session
         // only needs the audio input while recording.
         audioInput: view.recordAudio && view.currentAudio ? audioIn : null
-        videoOutput: videoOutput
+        videoOutput: enhancer.inputSink
         imageCapture: ImageCapture {
             id: imageCapture
             onImageSaved: (id, path) => view.showStatus(qsTr("Screenshot saved: %1").arg(path))
@@ -646,6 +663,16 @@ Rectangle {
         audioSource: monitor
         enabled: store.translateOn && camera.active
         onErrorStringChanged: if (errorString !== "") view.showStatus(errorString)
+    }
+
+    // capture -> (RTX Video Super Resolution) -> preview
+    VideoEnhancer {
+        id: enhancer
+        outputSink: videoOutput.videoSink
+        mode: store.vsrMode
+        smartScale: store.vsrSmartScale
+        compare: store.vsrCompare
+        targetSize: Qt.size(view.screenW, view.screenH)
     }
 
     FrameStats {
@@ -906,6 +933,7 @@ Rectangle {
     readonly property var pipeline: {
         const steps = [];
         steps.push({ text: qsTr("Input") + "  " + (stats.resolution.width > 0 ? stats.resolution.width + "×" + stats.resolution.height : modeLabel(currentFormat)), strong: false });
+        if (enhancer.active) steps.push({ text: "RTX VSR  " + enhancer.innerSize.height + "p → " + enhancer.outputSize.height + "p", strong: true });
         if (store.levelsFix) steps.push({ text: qsTr("Full color range"), strong: true });
         if (denoiseAmount > 0) steps.push({ text: qsTr("Noise reduction"), strong: true });
         if (enhance.sharp > 0) steps.push({ text: qsTr("Sharpening") + " · " + enhance.name, strong: true });
@@ -947,6 +975,7 @@ Rectangle {
             Chip { text: view.modeLabel(view.currentFormat).replace("  ·  ", " · "); visible: text !== "" }
             Chip { text: view.pixelFormatName(view.currentFormat); visible: text !== "" }
             Chip { text: view.enhance.name; strong: store.enhanceMode > 0; tint: view.accent }
+            Chip { visible: enhancer.active; text: store.vsrMode === 2 ? "SMART SR" : "RTX VSR"; strong: true; tint: "#76B900" }
             Chip { visible: view.recording; text: qsTr("REC"); strong: true; tint: "#FF453A" }
             Chip { visible: translator.enabled; text: qsTr("TRANSLATION"); strong: true; tint: view.accent2 }
 
@@ -971,6 +1000,7 @@ Rectangle {
                 enabled: view.recorderRunning && !clipper.busy
                 onClicked: view.saveReplay()
             }
+            PillButton { iconPath: "qrc:/icons/vp-vsr.svg"; text: "RTX VSR"; tip: qsTr("RTX Video Super Resolution") + " (V)"; active: store.vsrMode > 0; tint: "#76B900"; onClicked: view.toggleVsr() }
             PillButton { iconPath: "qrc:/icons/vp-translate.svg"; text: qsTr("Translate"); tip: "T"; active: store.translateOn; tint: view.accent2; onClicked: view.toggleTranslate() }
             Rectangle { width: 1; height: 24; color: view.hairline }
             PillButton { iconPath: "qrc:/icons/vp-pip.svg"; tip: qsTr("Mini window (always on top)") + " (P)"; onClicked: view.toggleMini() }
@@ -1054,6 +1084,26 @@ Rectangle {
                         verticalAlignment: Text.AlignVCenter
                     }
                 }
+            }
+        }
+
+        // RTX VSR compare divider
+        Item {
+            visible: enhancer.active && store.vsrCompare
+            x: videoOutput.x + videoOutput.contentRect.x
+            y: videoOutput.y + videoOutput.contentRect.y
+            width: videoOutput.contentRect.width
+            height: videoOutput.contentRect.height
+            Rectangle { x: parent.width / 2 - 1; width: 2; height: parent.height; color: "#CCFFFFFF" }
+            Rectangle {
+                anchors { right: parent.horizontalCenter; rightMargin: 12; top: parent.top; topMargin: 12 }
+                radius: 8; color: "#B3000000"; width: origLabel.implicitWidth + 20; height: 30
+                Label { id: origLabel; anchors.centerIn: parent; text: qsTr("Original"); font.pixelSize: 13; font.bold: true }
+            }
+            Rectangle {
+                anchors { left: parent.horizontalCenter; leftMargin: 12; top: parent.top; topMargin: 12 }
+                radius: 8; color: "#B3000000"; width: vsrLabel.implicitWidth + 20; height: 30
+                Label { id: vsrLabel; anchors.centerIn: parent; text: store.vsrMode === 2 ? "Smart SR" : "RTX VSR"; font.pixelSize: 13; font.bold: true; color: "#76B900" }
             }
         }
 
@@ -1171,6 +1221,7 @@ Rectangle {
                 MeterRow { label: qsTr("Jitter"); value: stats.jitterMs; maximum: 8; valueText: stats.jitterMs.toFixed(2) + " ms"; tint: stats.jitterMs > 4 ? "#FF9F0A" : "#30D158" }
                 MeterRow { label: qsTr("Display rate"); value: stats.renderFps; maximum: isFinite(Screen.refreshRate) ? Math.max(60, Screen.refreshRate) : 60; valueText: stats.renderFps.toFixed(0) + " fps"; tint: "#64D2FF" }
                 MeterRow { label: qsTr("Audio latency"); value: monitor.running ? monitor.latencyMs : 0; maximum: 200; valueText: monitor.running ? monitor.latencyMs + " ms" : "—"; tint: "#BF5AF2" }
+                MeterRow { label: "RTX VSR"; value: enhancer.active ? enhancer.processMs : 0; maximum: 16; valueText: enhancer.active ? enhancer.processMs.toFixed(1) + " ms" : "—"; tint: "#76B900" }
                 MeterRow { label: qsTr("Translation"); value: translator.enabled ? translator.lastLatencyMs : 0; maximum: 3000; valueText: translator.enabled && translator.lastLatencyMs > 0 ? translator.lastLatencyMs + " ms" : "—"; tint: view.accent2 }
                 Item { Layout.fillHeight: true }
             }
@@ -1290,7 +1341,7 @@ Rectangle {
             Label {
                 font.pixelSize: 12
                 opacity: 0.45
-                text: "S · R · F9 · T · E · P · M · F11"
+                text: "S · R · F9 · T · V · E · P · M · F11"
             }
             Label { font.pixelSize: 12; opacity: 0.45; text: Qt.application.name + " " + Qt.application.version }
         }
@@ -1420,6 +1471,106 @@ Rectangle {
                                         }
                                     }
                                 }
+                            }
+                        }
+                        SettingCard {
+                            iconPath: "qrc:/icons/vp-sparkle.svg"
+                            tint: "#76B900"
+                            title: qsTr("RTX Video Super Resolution")
+                            subtitle: qsTr("The graphics card's AI upscaler (NVIDIA RTX) rebuilds detail and removes compression artifacts. Shortcut: V")
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 6
+                                Repeater {
+                                    model: [qsTr("Off"), "RTX VSR", "Smart SR"]
+                                    delegate: Rectangle {
+                                        required property string modelData
+                                        required property int index
+                                        Layout.fillWidth: true
+                                        implicitHeight: 36
+                                        radius: 9
+                                        color: store.vsrMode === index ? "#2476B900" : (vsrHover.hovered ? "#26272E" : "#1F2026")
+                                        border.color: store.vsrMode === index ? "#76B900" : view.hairline
+                                        HoverHandler { id: vsrHover }
+                                        TapHandler {
+                                            onTapped: {
+                                                if (index > 0) store.vsrLastMode = index;
+                                                store.vsrMode = index;
+                                            }
+                                        }
+                                        Label {
+                                            anchors.centerIn: parent
+                                            text: modelData
+                                            font.pixelSize: 13
+                                            font.weight: Font.DemiBold
+                                            color: store.vsrMode === index ? "#9BE22D" : "white"
+                                        }
+                                    }
+                                }
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                font.pixelSize: 12
+                                opacity: 0.6
+                                text: store.vsrMode === 2
+                                      ? qsTr("Smart SR scales the picture down first and lets RTX VSR rebuild it at full size. Use this when your screen has the same resolution as the capture (e.g. 1080p card on a 1080p monitor).")
+                                      : qsTr("RTX VSR enlarges the picture to your screen's resolution. It only works when the screen is larger than the capture (e.g. 1080p card on a 1440p or 4K monitor).")
+                            }
+                            OptionRow {
+                                visible: store.vsrMode === 2
+                                label: qsTr("Rebuild from")
+                                CompactCombo {
+                                    width: 170
+                                    focusPolicy: Qt.NoFocus
+                                    readonly property var values: [0.8333, 0.75, 0.6667, 0.5]
+                                    model: [qsTr("900p (light)"), qsTr("810p"), qsTr("720p (recommended)"), qsTr("540p (strong)")]
+                                    currentIndex: {
+                                        let best = 2;
+                                        for (let i = 0; i < values.length; i++)
+                                            if (Math.abs(values[i] - store.vsrSmartScale) < 0.01) best = i;
+                                        return best;
+                                    }
+                                    onActivated: (i) => store.vsrSmartScale = values[i]
+                                }
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                visible: store.vsrMode > 0
+                                Label { text: qsTr("Compare (left: original, right: AI)"); font.pixelSize: 13; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                Switch { checked: store.vsrCompare; focusPolicy: Qt.NoFocus; onToggled: store.vsrCompare = checked }
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                visible: store.vsrMode > 0
+                                wrapMode: Text.Wrap
+                                font.pixelSize: 12
+                                color: enhancer.active ? "#9BE22D" : "#FF9F0A"
+                                text: {
+                                    if (!enhancer.available)
+                                        return qsTr("Not available on this PC: %1").arg(enhancer.errorString !== "" ? enhancer.errorString : qsTr("needs Windows and a D3D11 video driver"));
+                                    if (enhancer.adapter !== "" && !enhancer.nvidia)
+                                        return qsTr("No NVIDIA RTX graphics card found (%1). The picture is scaled normally.").arg(enhancer.adapter);
+                                    if (enhancer.errorString !== "")
+                                        return enhancer.errorString;
+                                    if (enhancer.active)
+                                        return qsTr("Active on %1 · %2 → %3 · %4 ms")
+                                               .arg(enhancer.adapter)
+                                               .arg(enhancer.innerSize.width + "×" + enhancer.innerSize.height)
+                                               .arg(enhancer.outputSize.width + "×" + enhancer.outputSize.height)
+                                               .arg(enhancer.processMs.toFixed(1));
+                                    if (store.vsrMode === 1 && enhancer.sourceSize.width > 0)
+                                        return qsTr("Your screen has the same resolution as the capture, so there is nothing to enlarge. Use Smart SR.");
+                                    return qsTr("Starting...");
+                                }
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                visible: store.vsrMode > 0 && enhancer.nvidia
+                                wrapMode: Text.Wrap
+                                font.pixelSize: 11
+                                opacity: 0.55
+                                text: qsTr("Requires an RTX 20 series or newer card and a current driver. In the NVIDIA App turn on Graphics > RTX Video Enhancement > Super Resolution; the quality level (1-4) is also chosen there. Adds about one frame of delay.")
                             }
                         }
                         SettingCard {
@@ -1760,7 +1911,7 @@ Rectangle {
                                 font.pixelSize: 12
                                 opacity: 0.6
                                 lineHeight: 1.3
-                                text: qsTr("F11 fullscreen · S screenshot · R record · F9 save replay · T translate · E picture mode · P mini window · M studio / game mode · Tab settings · H hide · Esc back")
+                                text: qsTr("F11 fullscreen · S screenshot · R record · F9 save replay · T translate · V RTX VSR · E picture mode · P mini window · M studio / game mode · Tab settings · H hide · Esc back")
                             }
                         }
                     }
@@ -1846,6 +1997,7 @@ Rectangle {
                 onClicked: view.saveReplay()
             }
             BarButton { iconPath: "qrc:/icons/vp-translate.svg"; tip: qsTr("Live translation") + " (T)"; active: store.translateOn; visible: view.currentDevice !== null; onClicked: view.toggleTranslate() }
+            BarButton { iconPath: "qrc:/icons/vp-vsr.svg"; tip: qsTr("RTX Video Super Resolution") + " (V)"; active: store.vsrMode > 0; visible: view.currentDevice !== null; onClicked: view.toggleVsr() }
             BarButton { iconPath: "qrc:/icons/vp-sparkle.svg"; tip: qsTr("Picture: %1").arg(view.enhance.name) + " (E)"; active: store.enhanceMode > 0; visible: view.currentDevice !== null; onClicked: view.cycleEnhance() }
             BarButton { iconPath: "qrc:/icons/vp-tune.svg"; tip: qsTr("Settings") + " (Tab)"; active: view.panelOpen; visible: view.currentDevice !== null && !view.mini; onClicked: view.panelOpen = !view.panelOpen }
             BarButton { iconPath: "qrc:/icons/vp-pip.svg"; tip: (view.mini ? qsTr("Normal window") : qsTr("Mini window (always on top)")) + " (P)"; active: view.mini; visible: view.currentDevice !== null; onClicked: view.toggleMini() }
