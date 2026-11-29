@@ -20,6 +20,93 @@
     </message>
 </context>
 <context>
+    <name>CaptureCardView</name>
+    <message>
+        <source>Capture card error: %1</source>
+        <translation>Capture card hatası: %1</translation>
+    </message>
+    <message>
+        <source>Close other apps that use the card (OBS, Discord, camera app) and check Windows Settings &gt; Privacy &gt; Camera &gt; allow desktop apps.</source>
+        <translation>Kartı kullanan diğer uygulamaları (OBS, Discord, Kamera) kapatın ve Windows Ayarlar &gt; Gizlilik &gt; Kamera &gt; masaüstü uygulamalarına izin ver seçeneğini kontrol edin.</translation>
+    </message>
+    <message>
+        <source>Screenshot saved: %1</source>
+        <translation>Ekran görüntüsü kaydedildi: %1</translation>
+    </message>
+    <message>
+        <source>Screenshot failed: %1</source>
+        <translation>Ekran görüntüsü alınamadı: %1</translation>
+    </message>
+    <message>
+        <source>Recording...</source>
+        <translation>Kaydediliyor...</translation>
+    </message>
+    <message>
+        <source>Recording saved: %1</source>
+        <translation>Kayıt kaydedildi: %1</translation>
+    </message>
+    <message>
+        <source>Recording failed: %1</source>
+        <translation>Kayıt başarısız: %1</translation>
+    </message>
+    <message>
+        <source>No capture card found</source>
+        <translation>Capture card bulunamadı</translation>
+    </message>
+    <message>
+        <source>Connect the PS5 HDMI output to your capture card's HDMI IN and the card to this PC (USB 3.0 or PCIe). It appears here automatically.</source>
+        <translation>PS5'in HDMI çıkışını capture card'ın HDMI IN girişine, kartı da bu bilgisayara (USB 3.0 veya PCIe) bağlayın. Kart burada otomatik olarak görünür.</translation>
+    </message>
+    <message>
+        <source>Tip: in PS5 Settings &gt; System &gt; HDMI, turn off "Enable HDCP", otherwise the card shows a black picture.</source>
+        <translation>İpucu: PS5'te Ayarlar &gt; Sistem &gt; HDMI bölümünde "HDCP'yi Etkinleştir" seçeneğini kapatın, aksi halde kart siyah görüntü verir.</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Geri</translation>
+    </message>
+    <message>
+        <source>Capture card:</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <source>Audio:</source>
+        <translation>Ses:</translation>
+    </message>
+    <message>
+        <source>No audio</source>
+        <translation>Ses yok</translation>
+    </message>
+    <message>
+        <source>Screenshot</source>
+        <translation>Ekran Görüntüsü</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Durdur</translation>
+    </message>
+    <message>
+        <source>Record</source>
+        <translation>Kaydet</translation>
+    </message>
+    <message>
+        <source>Window</source>
+        <translation>Pencere</translation>
+    </message>
+    <message>
+        <source>Fullscreen</source>
+        <translation>Tam Ekran</translation>
+    </message>
+    <message>
+        <source>no audio</source>
+        <translation>ses yok</translation>
+    </message>
+    <message>
+        <source>F11 fullscreen · S screenshot · R record · H hide · Esc back</source>
+        <translation>F11 tam ekran · S ekran görüntüsü · R kayıt · H gizle · Esc geri</translation>
+    </message>
+</context>
+<context>
     <name>ConfirmDialog</name>
     <message>
         <source>Yes</source>
@@ -427,6 +514,14 @@ Bu şunları sağlar:
     <message>
         <source>Add Manual Host</source>
         <translation>Manuel Konsol Ekle</translation>
+    </message>
+    <message>
+        <source>Refresh PSN Hosts</source>
+        <translation>PSN Konsollarını Yenile</translation>
+    </message>
+    <message>
+        <source>Capture Card</source>
+        <translation type="unfinished" />
     </message>
 </context>
 <context>

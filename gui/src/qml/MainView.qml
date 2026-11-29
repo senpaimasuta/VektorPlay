@@ -123,7 +123,7 @@ Pane {
                 Layout.fillHeight: true
                 Layout.preferredWidth: 400
                 flat: true
-                text: "Refresh PSN Hosts"
+                text: qsTr("Refresh PSN Hosts")
                 icon.source: "qrc:/icons/r1.svg"
                 focusPolicy: Qt.NoFocus
                 onClicked: Chiaki.refreshPsnToken();
@@ -159,6 +159,20 @@ Pane {
                     sourceSize: Qt.size(width, height)
                     source: "qrc:/icons/r3.svg"
                 }
+            }
+
+            Button {
+                id: captureCardButton
+                Layout.fillHeight: true
+                Layout.preferredWidth: 260
+                flat: true
+                text: qsTr("Capture Card")
+                icon.source: "qrc:/icons/capture-card.svg"
+                icon.width: 34
+                icon.height: 34
+                focusPolicy: Qt.NoFocus
+                onClicked: root.showCaptureCardView()
+                Material.roundedScale: Material.SmallScale
             }
 
             Button {

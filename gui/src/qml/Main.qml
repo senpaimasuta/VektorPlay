@@ -191,6 +191,16 @@ Item {
         stack.push(settingsDialogComponent);
     }
 
+    // VektorPlay: capture card (HDMI) mirroring
+    function showCaptureCardView() {
+        stack.push(captureCardViewComponent);
+    }
+
+    function closeCaptureCardView() {
+        if (stack.depth > 1)
+            stack.pop();
+    }
+
     function showDisplaySettingsDialog() {
         stack.push(displaySettingsDialogComponent);
     }
@@ -591,6 +601,11 @@ Item {
     Component {
         id: settingsDialogComponent
         SettingsDialog { }
+    }
+
+    Component {
+        id: captureCardViewComponent
+        CaptureCardView { }
     }
 
     Component {

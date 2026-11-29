@@ -13,6 +13,7 @@ VektorPlay, açık kaynak [chiaki-ng](https://github.com/streetpea/chiaki-ng) pr
   - **Maksimum Kalite:** 1080p 60 fps, HEVC, evde 50 Mbps / uzaktan 20 Mbps, FSR / FSRCNNX ile ekran çözünürlüğüne büyütme
   - **Dengeli** (varsayılan): 1080p 60 fps, HEVC, evde 30 Mbps / uzaktan 15 Mbps, yüksek kaliteli görüntüleme
   - **Düşük Gecikme:** rekabetçi oyunlar ve zayıf ağlar için en hızlı görüntüleme
+- **Capture card ile yansıtma** (ana ekranda "Capture Card"): PS5'i HDMI ile bir capture card'a (Elgato, AVerMedia, USB HDMI kartları vb.) bağlayıp görüntüyü ağ olmadan, çok düşük gecikmeyle ve kartın desteklediği en yüksek kalitede (4K60, 1440p120, 1080p60 ...) izleyin. Ses aktarımı, ekran görüntüsü (S), MP4 kayıt (R) ve tam ekran (F11) desteklenir.
 - **Kutudan çıktığı gibi yüksek kalite:** varsayılanlar 1080p, HEVC ve yüksek bit hızı
 - **HDR** (H265 HDR kodeği, Vulkan görüntüleyici ile)
 - **Türkçe arayüz:** Windows dili Türkçe ise otomatik açılır
@@ -27,6 +28,8 @@ VektorPlay, açık kaynak [chiaki-ng](https://github.com/streetpea/chiaki-ng) pr
 2. PS5'te Remote Play'i açın: **Ayarlar > Sistem > Uzaktan Oynatma** (Settings > System > Remote Play) bölümünden etkinleştirin. Konsolu uzaktan uyandırabilmek için **Ayarlar > Sistem > Güç Tasarrufu > Dinlenme Modunda Kullanılabilen Özellikler** (Features Available in Rest Mode) altında internet bağlantısını sürdürmeyi ve PS5'in ağ üzerinden açılmasını etkinleştirin.
 3. VektorPlay'i açın, PSN ile giriş yapın (otomatik kayıt) veya konsolda **Uzaktan Oynatma > Cihaz Bağla** (Link Device) ile gösterilen PIN'i girin.
 4. Konsola çift tıklayın ve oynayın. Yayın menüsü: **L1 + R1 + L3 + R3** (veya klavyede Ctrl+O).
+
+**Capture card kullanımı:** PS5'in HDMI çıkışını kartın HDMI IN girişine, kartı bilgisayara bağlayın; VektorPlay'de **Capture Card** düğmesine basın. Görüntü siyahsa PS5'te **Ayarlar > Sistem > HDMI > HDCP'yi Etkinleştir** seçeneğini kapatın. Kumanda doğrudan PS5'e bağlı kalır.
 
 **En iyi sonuç için:** PS5'i kabloyla modeme bağlayın, bilgisayar tarafında da kablo veya 5 GHz Wi-Fi kullanın. Görüntü takılıyorsa "Dengeli" veya "Düşük Gecikme" profiline geçin. Vulkan sorunu olursa Başlat menüsündeki **VektorPlay (OpenGL)** kısayolunu kullanın.
 

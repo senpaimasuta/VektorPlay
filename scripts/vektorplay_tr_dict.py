@@ -478,3 +478,30 @@ TR.update({
 "Create Steam Shortcut": "Steam Kısayolu Oluştur",
 "Add Manual Host": "Manuel Konsol Ekle",
 })
+
+# Capture card view
+TR.update({
+"Capture Card": "Capture Card",
+"Refresh PSN Hosts": "PSN Konsollarını Yenile",
+"Capture card error: %1": "Capture card hatası: %1",
+"Close other apps that use the card (OBS, Discord, camera app) and check Windows Settings > Privacy > Camera > allow desktop apps.": "Kartı kullanan diğer uygulamaları (OBS, Discord, Kamera) kapatın ve Windows Ayarlar > Gizlilik > Kamera > masaüstü uygulamalarına izin ver seçeneğini kontrol edin.",
+"Screenshot saved: %1": "Ekran görüntüsü kaydedildi: %1",
+"Screenshot failed: %1": "Ekran görüntüsü alınamadı: %1",
+"Recording...": "Kaydediliyor...",
+"Recording saved: %1": "Kayıt kaydedildi: %1",
+"Recording failed: %1": "Kayıt başarısız: %1",
+"No capture card found": "Capture card bulunamadı",
+"Connect the PS5 HDMI output to your capture card's HDMI IN and the card to this PC (USB 3.0 or PCIe). It appears here automatically.": "PS5'in HDMI çıkışını capture card'ın HDMI IN girişine, kartı da bu bilgisayara (USB 3.0 veya PCIe) bağlayın. Kart burada otomatik olarak görünür.",
+"Tip: in PS5 Settings > System > HDMI, turn off \"Enable HDCP\", otherwise the card shows a black picture.": "İpucu: PS5'te Ayarlar > Sistem > HDMI bölümünde \"HDCP'yi Etkinleştir\" seçeneğini kapatın, aksi halde kart siyah görüntü verir.",
+"Back": "Geri",
+"Capture card:": "Capture card:",
+"Audio:": "Ses:",
+"No audio": "Ses yok",
+"no audio": "ses yok",
+"Screenshot": "Ekran Görüntüsü",
+"Stop": "Durdur",
+"Record": "Kaydet",
+"Window": "Pencere",
+"Fullscreen": "Tam Ekran",
+"F11 fullscreen · S screenshot · R record · H hide · Esc back": "F11 tam ekran · S ekran görüntüsü · R kayıt · H gizle · Esc geri",
+})
