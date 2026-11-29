@@ -21,7 +21,7 @@ jobs:
       CXX: clang-cl.exe
       VULKAN_SDK: C:\VulkanSDK\
       triplet: x64-windows
-      vcpkg_baseline: 42bb0d9e8d4cf33485afb9ee2229150f79f61a1f
+      vcpkg_baseline: 5d4a3dc90c0b3773f3bac81bf41297b54328f471 # vcpkg 2026.10.16
       dep_folder: deps
       libplacebo_tag: v7.387.0
       sdl2_compat_tag: 2.32.74
@@ -194,8 +194,8 @@ jobs:
           cp "${env:VCPKG_INSTALLED_DIR}\${{ env.triplet }}\bin\libssl-*-x64.dll" VektorPlay-Win
           cp "${{ github.workspace }}\${{ env.dep_folder }}\bin\SDL2.dll" VektorPlay-Win
           cp "${{ github.workspace }}\${{ env.dep_folder }}\bin\SDL3.dll" VektorPlay-Win
-          cp "${env:VCPKG_INSTALLED_DIR}\${{ env.triplet }}\bin\hidapi.dll" VektorPlay-Win
-          cp "${env:VCPKG_INSTALLED_DIR}\${{ env.triplet }}\bin\fftw3.dll" VektorPlay-Win
+          cp "${env:VCPKG_INSTALLED_DIR}\${{ env.triplet }}\bin\hidapi.dll" VektorPlay-Win -ErrorAction SilentlyContinue  # optional (Steam Deck only)
+          cp "${env:VCPKG_INSTALLED_DIR}\${{ env.triplet }}\bin\fftw3.dll" VektorPlay-Win -ErrorAction SilentlyContinue  # optional (Steam Deck only)
           cp "${env:VCPKG_INSTALLED_DIR}\${{ env.triplet }}\bin\opus.dll" VektorPlay-Win
           cp "${env:VCPKG_INSTALLED_DIR}\${{ env.triplet }}\bin\libspeexdsp.dll" VektorPlay-Win
           cp "${env:VCPKG_INSTALLED_DIR}\${{ env.triplet }}\bin\lcms2.dll" VektorPlay-Win
