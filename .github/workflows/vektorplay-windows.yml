@@ -1,12 +1,14 @@
 name: VektorPlay Windows x64
 
 # - Every push to main builds a test version (Actions > Artifacts).
-# - Pushing a tag like v1.0.0 builds and publishes a GitHub Release with the
-#   installer and the portable zip.
+# - Pushing a tag like v1.0.0, or publishing a Release on GitHub, builds the
+#   installer and the portable zip and attaches them to that Release.
 on:
   push:
     branches: [ main ]
     tags: [ 'v*' ]
+  release:
+    types: [ published ]
   workflow_dispatch:
 
 permissions:
