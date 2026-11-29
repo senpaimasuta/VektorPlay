@@ -227,7 +227,7 @@ jobs:
           retention-days: 14
 
       - name: Build installer (Inno Setup)
-        uses: Minionguyjpro/Inno-Setup-Action@v1.2.9
+        uses: Minionguyjpro/Inno-Setup-Action@v1.3.0
         with:
           path: "scripts/vektorplay.iss"
           options: /O+
@@ -242,7 +242,7 @@ jobs:
 
       - name: Publish GitHub Release
         if: github.ref_type == 'tag'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: VektorPlay ${{ github.ref_name }}
           generate_release_notes: true
