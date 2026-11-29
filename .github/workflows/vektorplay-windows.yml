@@ -208,7 +208,7 @@ jobs:
           cp build\third-party\cpp-steam-tools\cpp-steam-tools.dll VektorPlay-Win
           cp scripts\qtwebengine_import.qml gui\src\qml\
           # All runtime DLLs built by vcpkg (names change between vcpkg versions); protobuf/abseil are build-time only
-          Get-ChildItem "${env:VCPKG_INSTALLED_DIR}\${{ env.triplet }}\bin\*.dll" -Exclude "libprotobuf*","libprotoc*","abseil*","utf8_*" | Copy-Item -Destination VektorPlay-Win
+          Get-ChildItem "${env:VCPKG_INSTALLED_DIR}\${{ env.triplet }}\bin\*.dll" -Exclude "libprotobuf*","libprotoc*","abseil*","utf8_*","vulkan-1.dll","pkgconf*" | Copy-Item -Destination VektorPlay-Win
           Get-ChildItem VektorPlay-Win | Format-Table Name, Length
           cp "${{ github.workspace }}\${{ env.dep_folder }}\bin\SDL2.dll" VektorPlay-Win
           cp "${{ github.workspace }}\${{ env.dep_folder }}\bin\SDL3.dll" VektorPlay-Win
