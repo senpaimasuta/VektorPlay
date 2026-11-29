@@ -29,6 +29,7 @@ jobs:
       CMAKE_POLICY_VERSION_MINIMUM: "3.5"
       VCPKG_KEEP_ENV_VARS: "CMAKE_POLICY_VERSION_MINIMUM"
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg_bincache
+      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}\vcpkg_bincache,readwrite
 
     defaults:
       run:
