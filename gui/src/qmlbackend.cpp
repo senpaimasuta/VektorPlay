@@ -4,6 +4,7 @@
 #include "gametranslator.h"
 #include "framestats.h"
 #include "videoenhancer.h"
+#include "dshowcapture.h"
 #include "qmlsettings.h"
 #include "qmlmainwindow.h"
 #include "streamsession.h"
@@ -305,6 +306,7 @@ QmlBackend::QmlBackend(Settings *settings, QmlMainWindow *window)
     qmlRegisterType<GameTranslator>(uri, 1, 0, "GameTranslator");     // VektorPlay in-game translation
     qmlRegisterType<FrameStats>(uri, 1, 0, "FrameStats");             // VektorPlay studio statistics
     qmlRegisterType<VideoEnhancer>(uri, 1, 0, "VideoEnhancer");       // VektorPlay RTX Video Super Resolution
+    qmlRegisterType<DShowCapture>(uri, 1, 0, "DShowCapture");         // VektorPlay DirectShow capture engine
 
     QObject *frame_obj = new QObject();
     frame_thread = new QThread(frame_obj);

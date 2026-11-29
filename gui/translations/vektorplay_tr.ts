@@ -776,6 +776,42 @@
         <source>The PS5 always sends 16:9. Turn on if your card delivers a slightly wider picture (e.g. 2048 × 1080) and the image looks stretched.</source>
         <translation>PS5 her zaman 16:9 gönderir. Kartınız biraz daha geniş bir görüntü veriyorsa (ör. 2048 × 1080) ve görüntü yayvan görünüyorsa açın.</translation>
     </message>
+    <message>
+        <source>DirectShow could not open the card (%1). Continuing with Windows Media Foundation.</source>
+        <translation>DirectShow kartı açamadı (%1). Windows Media Foundation ile devam ediliyor.</translation>
+    </message>
+    <message>
+        <source>MJPEG decode</source>
+        <translation>MJPEG çözme</translation>
+    </message>
+    <message>
+        <source>Capture engine</source>
+        <translation>Capture motoru</translation>
+    </message>
+    <message>
+        <source>DirectShow + FFmpeg reads the card's own modes (like OBS) and decodes MJPEG itself: smoother, fewer dropped frames. Media Foundation is the old Windows path.</source>
+        <translation>DirectShow + FFmpeg kartın kendi modlarını okur (OBS gibi) ve MJPEG'i kendisi çözer: daha akıcı, daha az düşen kare. Media Foundation eski Windows yoludur.</translation>
+    </message>
+    <message>
+        <source>DirectShow + FFmpeg (recommended)</source>
+        <translation>DirectShow + FFmpeg (önerilen)</translation>
+    </message>
+    <message>
+        <source>Windows Media Foundation</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <source>Could not be opened, Media Foundation is used: %1</source>
+        <translation>Açılamadı, Media Foundation kullanılıyor: %1</translation>
+    </message>
+    <message>
+        <source>Opening the card...</source>
+        <translation>Kart açılıyor...</translation>
+    </message>
+    <message>
+        <source>Running: %1 · driver %2 fps · decode %3 ms</source>
+        <translation>Çalışıyor: %1 · sürücü %2 fps · çözme %3 ms</translation>
+    </message>
 </context>
 <context>
     <name>ClipExtractor</name>

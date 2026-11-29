@@ -50,6 +50,8 @@ Rectangle {
         property real vsrSmartScale: 0.6667
         property bool vsrCompare: false
         property bool fixAspect: true   // show near-16:9 sources (e.g. 2048x1080) as 16:9
+        property int captureEngine: 0   // 0 DirectShow + FFmpeg, 1 Windows Media Foundation (Qt)
+        property string dsModeKey: "auto"
     }
 
     MediaDevices { id: devices }
@@ -68,7 +70,22 @@ Rectangle {
     property var currentDevice: pickVideoDevice()
     property var modes: buildModes(currentDevice)          // one entry per resolution (best fps, raw format preferred)
     property var autoFormat: pickAutoFormat()
-    property var currentFormat: store.formatKey === "auto" ? autoFormat : (findMode(store.formatKey) || autoFormat)
+    property var qtFormat: store.formatKey === "auto" ? autoFormat : (findMode(store.formatKey) || autoFormat)
+    // capture engine: DirectShow + FFmpeg (native card modes, like OBS) or Qt / Media Foundation
+    property bool dsFailed: false
+    property bool closing: false
+    readonly property bool useDshow: dshow.available && store.captureEngine === 0 && !dsFailed
+    readonly property bool live: useDshow ? dshow.active : camera.active
+    function dsPixel(name) { return name === "MJPEG" ? 29 : (name === "NV12" ? 18 : 17); }
+    readonly property var dsFormat: dshow.currentMode.width ? ({ resolution: { width: dshow.currentMode.width, height: dshow.currentMode.height },
+                                                               maxFrameRate: dshow.currentMode.fps, pixelFormat: dsPixel(dshow.currentMode.format) }) : null
+    readonly property var currentFormat: useDshow ? dsFormat : qtFormat
+    function dsLabel(key) {
+        for (let i = 0; i < dshow.modes.length; i++)
+            if (dshow.modes[i].key === key)
+                return dshow.modes[i].label;
+        return "";
+    }
     property var currentAudio: pickAudioDevice()
     property string statusText: ""
     property bool uiVisible: true
@@ -79,7 +96,7 @@ Rectangle {
     // 30 s MP4 segments. Saving closes the current segment and cuts the wanted range out of the
     // finished segments without re-encoding (ClipExtractor).
     readonly property bool recorderRunning: recorder.recorderState === MediaRecorder.RecordingState
-    readonly property bool replayActive: store.replayEnabled && camera.active
+    readonly property bool replayActive: store.replayEnabled && view.live
     property var segments: []          // finished segments: { id, path, durationMs }
     property int segCounter: 0
     property int segId: -1             // id of the segment being recorded
@@ -183,6 +200,8 @@ Rectangle {
     }
 
     function allFormatsText() {
+        if (useDshow)
+            return dshow.modes.map(m => m.label).join("\n");
         if (!currentDevice)
             return "";
         const seen = {};
@@ -264,8 +283,13 @@ Rectangle {
     function timestamp() { return Qt.formatDateTime(new Date(), "yyyyMMdd_hhmmss"); }
 
     function takeScreenshot() {
-        if (!camera.active)
+        if (!view.live)
             return;
+        if (useDshow) {
+            const path = localPath(StandardPaths.PicturesLocation, Qt.application.name + "_" + timestamp() + ".png");
+            showStatus(dshow.saveSnapshot(path) ? qsTr("Screenshot saved: %1").arg(path) : qsTr("Screenshot failed: %1").arg(path));
+            return;
+        }
         imageCapture.captureToFile(localPath(StandardPaths.PicturesLocation, Qt.application.name + "_" + timestamp() + ".png"));
     }
 
@@ -396,7 +420,7 @@ Rectangle {
     }
 
     function toggleRecording() {
-        if (!camera.active)
+        if (!view.live)
             return;
         if (replayActive) {
             if (!recorderRunning) {
@@ -470,7 +494,7 @@ Rectangle {
 
     // ---------- capture health: warn when the card cannot keep up with the selected mode ----------
     readonly property bool usb2Card: currentDevice ? /usb\s*2/i.test(currentDevice.description) : false
-    readonly property bool strugglingNow: camera.active && currentFormat !== null && stats.fps > 1
+    readonly property bool strugglingNow: view.live && currentFormat !== null && stats.fps > 1
                                           && (stats.fps < fps(currentFormat) * 0.9 || stats.droppedFrames > 30)
     property bool struggling: false
     property int healthCounter: 0
@@ -478,7 +502,7 @@ Rectangle {
     Timer {
         interval: 1000
         repeat: true
-        running: camera.active
+        running: view.live
         onTriggered: {
             if (view.strugglingNow) view.healthCounter = Math.min(10, view.healthCounter + 1);
             else view.healthCounter = Math.max(0, view.healthCounter - 1);
@@ -530,6 +554,7 @@ Rectangle {
         restartPending = false;
         if (recorderRunning && !pendingSave)
             recorder.stop();
+        closing = true;
         camera.active = false;
         if (!clipper.busy && !pendingSave)
             Qt.callLater(() => clipper.clearTempDir());
@@ -600,7 +625,7 @@ Rectangle {
         id: session
         camera: Camera {
             id: camera
-            active: view.currentDevice !== null
+            active: view.currentDevice !== null && !view.useDshow && !view.closing
             cameraDevice: view.currentDevice ? view.currentDevice : devices.defaultVideoInput
             onErrorOccurred: (error, errorString) => view.showStatus(qsTr("Capture card error: %1").arg(errorString)
                 + "\n" + qsTr("Close other apps that use the card (OBS, Discord, camera app) and check Windows Settings > Privacy > Camera > allow desktop apps."))
@@ -608,7 +633,8 @@ Rectangle {
         // Live sound goes through AudioPassthrough (low latency, drift-free); the session
         // only needs the audio input while recording.
         audioInput: view.recordAudio && view.currentAudio ? audioIn : null
-        videoOutput: enhancer.inputSink
+        videoOutput: view.useDshow ? null : enhancer.inputSink
+        videoFrameInput: view.useDshow ? dshow.frameInput : null
         imageCapture: ImageCapture {
             id: imageCapture
             onImageSaved: (id, path) => view.showStatus(qsTr("Screenshot saved: %1").arg(path))
@@ -659,7 +685,29 @@ Rectangle {
         }
     }
 
-    Binding { target: camera; property: "cameraFormat"; value: view.currentFormat; when: view.currentFormat !== null }
+    Binding { target: camera; property: "cameraFormat"; value: view.qtFormat; when: view.qtFormat !== null && !view.useDshow }
+
+    DShowCapture {
+        id: dshow
+        enabled: store.captureEngine === 0 && !view.dsFailed && view.currentDevice !== null && !view.closing
+        deviceId: view.currentDevice ? String(view.currentDevice.id) : ""
+        deviceName: view.currentDevice ? view.currentDevice.description : ""
+        modeKey: store.dsModeKey
+        screenSize: Qt.size(view.screenW, view.screenH)
+        outputSink: enhancer.inputSink
+        onErrorStringChanged: if (errorString !== "") dsFailTimer.restart()
+    }
+    // DirectShow could not open the card: fall back to Media Foundation for this session
+    Timer {
+        id: dsFailTimer
+        interval: 2500
+        onTriggered: {
+            if (view.useDshow && !dshow.active && dshow.errorString !== "") {
+                view.dsFailed = true;
+                view.showStatus(qsTr("DirectShow could not open the card (%1). Continuing with Windows Media Foundation.").arg(dshow.errorString));
+            }
+        }
+    }
 
     ClipExtractor {
         id: clipper
@@ -714,7 +762,7 @@ Rectangle {
         id: translator
         videoSink: videoOutput.videoSink
         audioSource: monitor
-        enabled: store.translateOn && camera.active
+        enabled: store.translateOn && view.live
         onErrorStringChanged: if (errorString !== "") view.showStatus(errorString)
     }
 
@@ -732,7 +780,7 @@ Rectangle {
         id: stats
         videoSink: videoOutput.videoSink
         window: view.Window.window
-        running: camera.active
+        running: view.live
     }
 
     // ======================================================================
@@ -1015,7 +1063,7 @@ Rectangle {
             Rectangle {
                 Layout.leftMargin: 4
                 width: 8; height: 8; radius: 4
-                color: view.recording ? "#FF453A" : (camera.active ? "#30D158" : "#8E8E93")
+                color: view.recording ? "#FF453A" : (view.live ? "#30D158" : "#8E8E93")
                 SequentialAnimation on opacity { running: view.recording; loops: Animation.Infinite; NumberAnimation { to: 0.25; duration: 600 } NumberAnimation { to: 1; duration: 600 } }
             }
             Label {
@@ -1034,7 +1082,7 @@ Rectangle {
 
             Item { Layout.fillWidth: true }
 
-            PillButton { iconPath: "qrc:/icons/vp-camera.svg"; text: qsTr("Screenshot"); tip: "S"; enabled: camera.active; onClicked: view.takeScreenshot() }
+            PillButton { iconPath: "qrc:/icons/vp-camera.svg"; text: qsTr("Screenshot"); tip: "S"; enabled: view.live; onClicked: view.takeScreenshot() }
             PillButton {
                 iconPath: view.recording ? "qrc:/icons/vp-stop.svg" : "qrc:/icons/vp-record.svg"
                 keepColors: true
@@ -1042,7 +1090,7 @@ Rectangle {
                 tip: "R"
                 active: view.recording
                 tint: "#FF453A"
-                enabled: camera.active
+                enabled: view.live
                 onClicked: view.toggleRecording()
             }
             PillButton {
@@ -1308,8 +1356,8 @@ Rectangle {
                 StatRow { label: qsTr("Audio"); value: monitor.running ? qsTr("%1 ms latency").arg(monitor.latencyMs) + (store.audioDelayMs > 0 ? " · +" + store.audioDelayMs + " ms" : "") : qsTr("off") }
                 StatRow {
                     label: qsTr("Status")
-                    value: view.recording ? qsTr("Recording") : (view.replayActive ? qsTr("Replay %1 s").arg(store.replaySeconds) : (camera.active ? qsTr("Live") : "—"))
-                    valueColor: view.recording ? "#FF453A" : (camera.active ? "#30D158" : "#E6E8EE")
+                    value: view.recording ? qsTr("Recording") : (view.replayActive ? qsTr("Replay %1 s").arg(store.replaySeconds) : (view.live ? qsTr("Live") : "—"))
+                    valueColor: view.recording ? "#FF453A" : (view.live ? "#30D158" : "#E6E8EE")
                 }
                 Item { Layout.fillHeight: true }
             }
@@ -1327,6 +1375,7 @@ Rectangle {
                 MeterRow { label: qsTr("Jitter"); value: stats.jitterMs; maximum: 8; valueText: stats.jitterMs.toFixed(2) + " ms"; tint: stats.jitterMs > 4 ? "#FF9F0A" : "#30D158" }
                 MeterRow { label: qsTr("Display rate"); value: stats.renderFps; maximum: isFinite(Screen.refreshRate) ? Math.max(60, Screen.refreshRate) : 60; valueText: stats.renderFps.toFixed(0) + " fps"; tint: "#64D2FF" }
                 MeterRow { label: qsTr("Audio latency"); value: monitor.running ? monitor.latencyMs : 0; maximum: 200; valueText: monitor.running ? monitor.latencyMs + " ms" : "—"; tint: "#BF5AF2" }
+                MeterRow { visible: view.useDshow; label: qsTr("MJPEG decode"); value: dshow.decodeMs; maximum: 20; valueText: dshow.active ? dshow.decodeMs.toFixed(1) + " ms" : "—"; tint: "#64D2FF" }
                 MeterRow { label: "RTX VSR"; value: enhancer.active ? enhancer.processMs : 0; maximum: 16; valueText: enhancer.active ? enhancer.processMs.toFixed(1) + " ms" : "—"; tint: "#76B900" }
                 MeterRow { label: qsTr("Translation"); value: translator.enabled ? translator.lastLatencyMs : 0; maximum: 3000; valueText: translator.enabled && translator.lastLatencyMs > 0 ? translator.lastLatencyMs + " ms" : "—"; tint: view.accent2 }
                 Item { Layout.fillHeight: true }
@@ -1434,11 +1483,11 @@ Rectangle {
         RowLayout {
             anchors { fill: parent; leftMargin: 16; rightMargin: 16 }
             spacing: 10
-            Rectangle { width: 7; height: 7; radius: 4; color: camera.active ? "#30D158" : "#8E8E93" }
+            Rectangle { width: 7; height: 7; radius: 4; color: view.live ? "#30D158" : "#8E8E93" }
             Label {
                 font.pixelSize: 12
                 opacity: 0.7
-                text: (camera.active ? qsTr("Live") : qsTr("Stopped"))
+                text: (view.live ? qsTr("Live") : qsTr("Stopped"))
                       + "  ·  " + qsTr("Input") + " " + (stats.resolution.width > 0 ? stats.resolution.width + "×" + stats.resolution.height : "—")
                       + "  |  " + qsTr("Output") + " " + Math.round(videoOutput.contentRect.width * Screen.devicePixelRatio) + "×" + Math.round(videoOutput.contentRect.height * Screen.devicePixelRatio)
                       + (view.lastClip !== "" ? "  ·  " + qsTr("Last clip saved") : "")
@@ -1993,8 +2042,18 @@ Rectangle {
                                 id: modeBox
                                 Layout.fillWidth: true
                                 focusPolicy: Qt.NoFocus
-                                model: [qsTr("Auto: %1").arg(view.modeChoiceLabel(view.autoFormat))].concat(view.modes.map(f => view.modeChoiceLabel(f)))
+                                model: view.useDshow
+                                       ? [qsTr("Auto: %1").arg(view.dsLabel(dshow.autoKey))].concat(dshow.modes.map(m => m.label))
+                                       : [qsTr("Auto: %1").arg(view.modeChoiceLabel(view.autoFormat))].concat(view.modes.map(f => view.modeChoiceLabel(f)))
                                 currentIndex: {
+                                    if (view.useDshow) {
+                                        if (store.dsModeKey === "auto")
+                                            return 0;
+                                        for (let j = 0; j < dshow.modes.length; j++)
+                                            if (dshow.modes[j].key === store.dsModeKey)
+                                                return j + 1;
+                                        return 0;
+                                    }
                                     if (store.formatKey === "auto")
                                         return 0;
                                     for (let i = 0; i < view.modes.length; i++)
@@ -2002,7 +2061,12 @@ Rectangle {
                                             return i + 1;
                                     return 0;
                                 }
-                                onActivated: (i) => store.formatKey = (i === 0 ? "auto" : view.modeKey(view.modes[i - 1]))
+                                onActivated: (i) => {
+                                    if (view.useDshow)
+                                        store.dsModeKey = (i === 0 ? "auto" : dshow.modes[i - 1].key);
+                                    else
+                                        store.formatKey = (i === 0 ? "auto" : view.modeKey(view.modes[i - 1]));
+                                }
                             }
                             RowLayout {
                                 Layout.fillWidth: true
@@ -2017,6 +2081,32 @@ Rectangle {
                                 font.family: "Consolas, Menlo, monospace"
                                 opacity: 0.7
                                 wrapMode: Text.Wrap
+                            }
+                        }
+                        SettingCard {
+                            visible: dshow.available
+                            iconPath: "qrc:/icons/vp-sparkle.svg"
+                            tint: "#30D158"
+                            title: qsTr("Capture engine")
+                            subtitle: qsTr("DirectShow + FFmpeg reads the card's own modes (like OBS) and decodes MJPEG itself: smoother, fewer dropped frames. Media Foundation is the old Windows path.")
+                            CompactCombo {
+                                Layout.fillWidth: true
+                                focusPolicy: Qt.NoFocus
+                                model: [qsTr("DirectShow + FFmpeg (recommended)"), qsTr("Windows Media Foundation")]
+                                currentIndex: store.captureEngine
+                                onActivated: (i) => { view.dsFailed = false; store.captureEngine = i; }
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                visible: store.captureEngine === 0
+                                wrapMode: Text.Wrap
+                                font.pixelSize: 12
+                                color: dshow.active ? "#30D158" : (dshow.errorString !== "" || view.dsFailed ? "#FF9F0A" : "white")
+                                text: view.dsFailed ? qsTr("Could not be opened, Media Foundation is used: %1").arg(dshow.errorString)
+                                      : dshow.errorString !== "" ? dshow.errorString
+                                      : dshow.opening ? qsTr("Opening the card...")
+                                      : dshow.active ? qsTr("Running: %1 · driver %2 fps · decode %3 ms").arg(dshow.currentMode.label || "").arg(dshow.deviceFps.toFixed(0)).arg(dshow.decodeMs.toFixed(1))
+                                      : ""
                             }
                         }
                         SettingCard {
@@ -2058,7 +2148,7 @@ Rectangle {
     // ---------- game mode: top-left live chip ----------
     Rectangle {
         anchors { left: parent.left; top: parent.top; margins: 22 }
-        visible: camera.active && !view.mini && !view.studio
+        visible: view.live && !view.mini && !view.studio
         opacity: view.uiVisible ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 250 } }
         radius: height / 2
@@ -2114,11 +2204,11 @@ Rectangle {
 
             BarButton { iconPath: "qrc:/icons/vp-back.svg"; tip: qsTr("Back") + " (Esc)"; onClicked: view.close() }
             Rectangle { width: 1; height: 32; color: view.hairline; visible: view.currentDevice !== null }
-            BarButton { iconPath: "qrc:/icons/vp-camera.svg"; tip: qsTr("Screenshot") + " (S)"; enabled: camera.active; visible: view.currentDevice !== null; onClicked: view.takeScreenshot() }
+            BarButton { iconPath: "qrc:/icons/vp-camera.svg"; tip: qsTr("Screenshot") + " (S)"; enabled: view.live; visible: view.currentDevice !== null; onClicked: view.takeScreenshot() }
             BarButton {
                 iconPath: view.recording ? "qrc:/icons/vp-stop.svg" : "qrc:/icons/vp-record.svg"
                 tip: (view.recording ? qsTr("Stop") : qsTr("Record")) + " (R)"
-                enabled: camera.active; visible: view.currentDevice !== null
+                enabled: view.live; visible: view.currentDevice !== null
                 active: view.recording
                 keepColors: true
                 onClicked: view.toggleRecording()

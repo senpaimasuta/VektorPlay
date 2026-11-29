@@ -66,6 +66,10 @@ set(SOURCE_FILES
 	src/videoenhancer.cpp
 	include/vp_vsr.h
 	src/vp_vsr.cpp
+	include/vp_dshow.h
+	src/vp_dshow.cpp
+	include/dshowcapture.h
+	src/dshowcapture.cpp
 	include/vp_ocr.h
 	src/vp_ocr.cpp
 	include/vp_mt.h
@@ -158,7 +162,7 @@ else()
 	message(STATUS "VektorPlay translator: speech recognition disabled (whisper.cpp not found)")
 endif()
 if(WIN32)
-	target_link_libraries(chiaki windowsapp shell32 d3d11 dxgi)
+	target_link_libraries(chiaki windowsapp shell32 d3d11 dxgi strmiids ole32 oleaut32 uuid)
 	if(MSVC OR CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
 		set_source_files_properties(src/vp_ocr.cpp PROPERTIES COMPILE_OPTIONS "/bigobj;/EHsc;/std:c++20")
 	endif()

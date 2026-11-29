@@ -129,6 +129,29 @@ private:
             in.format = vp::VsrFormat::BGRA;
             in.planes[0] = f.bits(0); in.strides[0] = f.bytesPerLine(0);
             break;
+        case QVideoFrameFormat::Format_YUV420P:
+        case QVideoFrameFormat::Format_YUV422P: {
+            // planar YUV (DirectShow MJPEG path) -> NV12 for the video processor
+            const bool is422 = f.pixelFormat() == QVideoFrameFormat::Format_YUV422P;
+            nv12.resize(size_t(w) * h * 3 / 2);
+            for (int y = 0; y < h; ++y)
+                std::memcpy(nv12.data() + size_t(y) * w, f.bits(0) + size_t(y) * f.bytesPerLine(0), size_t(w));
+            uint8_t *uv = nv12.data() + size_t(w) * h;
+            for (int y = 0; y < h / 2; ++y) {
+                const int src_row = is422 ? y * 2 : y;
+                const uint8_t *u = f.bits(1) + size_t(src_row) * f.bytesPerLine(1);
+                const uint8_t *v = f.bits(2) + size_t(src_row) * f.bytesPerLine(2);
+                uint8_t *dst = uv + size_t(y) * w;
+                for (int x = 0; x < w / 2; ++x) {
+                    dst[2 * x] = u[x];
+                    dst[2 * x + 1] = v[x];
+                }
+            }
+            in.format = vp::VsrFormat::NV12;
+            in.planes[0] = nv12.data(); in.strides[0] = w;
+            in.planes[1] = uv; in.strides[1] = w;
+            break;
+        }
         case QVideoFrameFormat::Format_Jpeg:
             converted = QImage::fromData(f.bits(0), int(f.mappedBytes(0)), "JPG");
             break;
@@ -249,6 +272,7 @@ private:
     VideoEnhancer *q;
     vp::D3D11Vsr vsr;
     vp::VsrOutput result;
+    std::vector<uint8_t> nv12;
     int consecutive_errors = 0;
     QMutex mutex;
     QWaitCondition cond;

@@ -799,3 +799,16 @@ TR.update({
 "Modes": "Modlar",
 "Show every mode of the card": "Kartın tüm modlarını göster",
 })
+
+# v1.8: DirectShow capture engine
+TR.update({
+"DirectShow could not open the card (%1). Continuing with Windows Media Foundation.": "DirectShow kartı açamadı (%1). Windows Media Foundation ile devam ediliyor.",
+"Capture engine": "Capture motoru",
+"DirectShow + FFmpeg reads the card's own modes (like OBS) and decodes MJPEG itself: smoother, fewer dropped frames. Media Foundation is the old Windows path.": "DirectShow + FFmpeg kartın kendi modlarını okur (OBS gibi) ve MJPEG'i kendisi çözer: daha akıcı, daha az düşen kare. Media Foundation eski Windows yoludur.",
+"DirectShow + FFmpeg (recommended)": "DirectShow + FFmpeg (önerilen)",
+"Windows Media Foundation": "Windows Media Foundation",
+"Could not be opened, Media Foundation is used: %1": "Açılamadı, Media Foundation kullanılıyor: %1",
+"Opening the card...": "Kart açılıyor...",
+"Running: %1 · driver %2 fps · decode %3 ms": "Çalışıyor: %1 · sürücü %2 fps · çözme %3 ms",
+"MJPEG decode": "MJPEG çözme",
+})

@@ -47,8 +47,8 @@ set(CHIAKI_VERSION ${CHIAKI_VERSION_MAJOR}.${CHIAKI_VERSION_MINOR}.${CHIAKI_VERS
 set(APP_BRAND_NAME "VektorPlay" CACHE STRING "Display name of the application")
 # Uygulama surumu (chiaki-ng surumunden bagimsiz). Yeni surum cikarirken bunu artirin.
 set(APP_VERSION_MAJOR 1)
-set(APP_VERSION_MINOR 7)
-set(APP_VERSION_PATCH 1)
+set(APP_VERSION_MINOR 8)
+set(APP_VERSION_PATCH 0)
 set(APP_VERSION ${APP_VERSION_MAJOR}.${APP_VERSION_MINOR}.${APP_VERSION_PATCH})
 
 set(CPACK_PACKAGE_NAME "chiaki-ng")
