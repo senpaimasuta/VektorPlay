@@ -25,6 +25,8 @@ jobs:
       dep_folder: deps
       libplacebo_tag: v7.387.0
       sdl2_compat_tag: 2.32.74
+      # CMake 4 on the runner rejects old cmake_minimum_required() in older vcpkg ports
+      CMAKE_POLICY_VERSION_MINIMUM: "3.5"
 
     defaults:
       run:
