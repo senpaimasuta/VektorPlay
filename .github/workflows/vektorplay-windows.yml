@@ -28,6 +28,7 @@ jobs:
       # CMake 4 on the runner rejects old cmake_minimum_required() in older vcpkg ports
       CMAKE_POLICY_VERSION_MINIMUM: "3.5"
       VCPKG_KEEP_ENV_VARS: "CMAKE_POLICY_VERSION_MINIMUM"
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg_bincache
 
     defaults:
       run:
@@ -135,12 +136,27 @@ jobs:
         run: |
           mkdir build
 
+      - name: Restore vcpkg binary cache
+        id: vcpkg-cache
+        run: New-Item -ItemType Directory -Force "${{ github.workspace }}\vcpkg_bincache" | Out-Null
+
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ github.workspace }}\vcpkg_bincache
+          key: vcpkg-${{ env.triplet }}-${{ env.vcpkg_baseline }}-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-${{ env.triplet }}-${{ env.vcpkg_baseline }}-
+
       - name: Setup vcpkg
         uses: lukka/run-vcpkg@v11
         with:
           vcpkgGitCommitId: ${{ env.vcpkg_baseline }}
           runVcpkgInstall: true
           vcpkgJsonGlob: "vcpkg.json"
+
+      - uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}\vcpkg_bincache
+          key: vcpkg-${{ env.triplet }}-${{ env.vcpkg_baseline }}-${{ hashFiles('vcpkg.json') }}-${{ github.run_id }}
 
       - name: Build libplacebo
         run: |
@@ -190,17 +206,11 @@ jobs:
           cp build\gui\VektorPlay.exe VektorPlay-Win
           cp build\third-party\cpp-steam-tools\cpp-steam-tools.dll VektorPlay-Win
           cp scripts\qtwebengine_import.qml gui\src\qml\
-          cp "${env:VCPKG_INSTALLED_DIR}\${{ env.triplet }}\bin\libcrypto-*-x64.dll" VektorPlay-Win
-          cp "${env:VCPKG_INSTALLED_DIR}\${{ env.triplet }}\bin\libssl-*-x64.dll" VektorPlay-Win
+          # All runtime DLLs built by vcpkg (names change between vcpkg versions); protobuf/abseil are build-time only
+          Get-ChildItem "${env:VCPKG_INSTALLED_DIR}\${{ env.triplet }}\bin\*.dll" -Exclude "libprotobuf*","libprotoc*","abseil*","utf8_*" | Copy-Item -Destination VektorPlay-Win
+          Get-ChildItem VektorPlay-Win | Format-Table Name, Length
           cp "${{ github.workspace }}\${{ env.dep_folder }}\bin\SDL2.dll" VektorPlay-Win
           cp "${{ github.workspace }}\${{ env.dep_folder }}\bin\SDL3.dll" VektorPlay-Win
-          cp "${env:VCPKG_INSTALLED_DIR}\${{ env.triplet }}\bin\hidapi.dll" VektorPlay-Win -ErrorAction SilentlyContinue  # optional (Steam Deck only)
-          cp "${env:VCPKG_INSTALLED_DIR}\${{ env.triplet }}\bin\fftw3.dll" VektorPlay-Win -ErrorAction SilentlyContinue  # optional (Steam Deck only)
-          cp "${env:VCPKG_INSTALLED_DIR}\${{ env.triplet }}\bin\opus.dll" VektorPlay-Win
-          cp "${env:VCPKG_INSTALLED_DIR}\${{ env.triplet }}\bin\libspeexdsp.dll" VektorPlay-Win
-          cp "${env:VCPKG_INSTALLED_DIR}\${{ env.triplet }}\bin\lcms2.dll" VektorPlay-Win
-          cp "${env:VCPKG_INSTALLED_DIR}\${{ env.triplet }}\bin\miniupnpc.dll" VektorPlay-Win
-          cp "${env:VCPKG_INSTALLED_DIR}\${{ env.triplet }}\bin\json-c.dll" VektorPlay-Win
           cp "${{ github.workspace }}\${{ env.dep_folder }}\bin\swresample-*.dll" VektorPlay-Win
           cp "${{ github.workspace }}\${{ env.dep_folder }}\bin\avcodec-*.dll" VektorPlay-Win
           cp "${{ github.workspace }}\${{ env.dep_folder }}\bin\avutil-*.dll" VektorPlay-Win
