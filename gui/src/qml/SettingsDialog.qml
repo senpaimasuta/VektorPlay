@@ -612,6 +612,31 @@ DialogView {
 
                         Label {
                             Layout.alignment: Qt.AlignRight
+                            text: qsTr("Updates:")
+                        }
+
+                        RowLayout {
+                            spacing: 12
+                            C.CheckBox {
+                                text: qsTr("Check for a new version on start")
+                                checked: root.updateCheckOnStart
+                                onToggled: root.updateCheckOnStart = checked
+                            }
+                            C.Button {
+                                text: root.updateChecking ? qsTr("Checking...") : qsTr("Check now")
+                                enabled: !root.updateChecking
+                                onClicked: root.checkForUpdates(true)
+                                Material.roundedScale: Material.SmallScale
+                            }
+                        }
+
+                        Label {
+                            Layout.alignment: Qt.AlignRight
+                            text: root.updateStatus
+                        }
+
+                        Label {
+                            Layout.alignment: Qt.AlignRight
                             text: qsTr("Log Directory:")
                         }
 

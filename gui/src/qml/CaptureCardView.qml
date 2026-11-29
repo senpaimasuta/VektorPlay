@@ -32,6 +32,10 @@ Rectangle {
         property int audioDelayMs: 0
         property bool levelsFix: false
         property int denoiseMode: 1   // 0 off, 1 auto (MJPEG only), 2 on
+        property bool replayEnabled: false
+        property int replaySeconds: 60
+        property int recCodec: 0      // 0 H.264, 1 HEVC, 2 AV1
+        property int recBitrateMbps: 40
     }
 
     MediaDevices { id: devices }
@@ -55,11 +59,35 @@ Rectangle {
     property string statusText: ""
     property bool uiVisible: true
     property bool panelOpen: false
-    property bool recording: recorder.recorderState === MediaRecorder.RecordingState
     property bool recordAudio: false   // the capture session only opens the audio input while recording
+
+    // Recording: either a direct MP4 recording, or (instant replay on) a rolling recording into
+    // 30 s MP4 segments. Saving closes the current segment and cuts the wanted range out of the
+    // finished segments without re-encoding (ClipExtractor).
+    readonly property bool recorderRunning: recorder.recorderState === MediaRecorder.RecordingState
+    readonly property bool replayActive: store.replayEnabled && camera.active
+    property var segments: []          // finished segments: { id, path, durationMs }
+    property int segCounter: 0
+    property int segId: -1             // id of the segment being recorded
+    property string segPath: ""
+    property bool rotating: false
+    property bool restartPending: false
+    property var pendingSave: null     // { kind: "replay" } or { kind: "clip", startId, startMs }
+    property bool userClip: false      // manual recording (R) while the replay buffer runs
+    property int clipStartId: -1
+    property real clipStartMs: 0
+    property string lastClip: ""
+    property bool recording: userClip || (!replayActive && recorderRunning)
+    property bool closeAfterSave: false
+    readonly property int rotateMs: 30000
+    readonly property int keepMs: 130000 // enough for the longest replay
+
+    // Mini window (always on top, bottom right)
+    property bool mini: false
+    property var savedGeometry: null
     readonly property bool isMjpeg: currentFormat ? Number(currentFormat.pixelFormat) === pixelFormatJpeg : false
     readonly property real denoiseAmount: store.denoiseMode === 2 ? 0.7 : (store.denoiseMode === 1 && isMjpeg ? 0.55 : 0.0)
-    property bool fullscreen: Chiaki.window.visibility === Window.FullScreen
+    property bool fullscreen: Chiaki.window ? Chiaki.window.visibility === Window.FullScreen : false
 
     // physical pixels of the screen the window is on
     readonly property int screenW: Math.round(Screen.width * Screen.devicePixelRatio)
@@ -194,19 +222,199 @@ Rectangle {
         imageCapture.captureToFile(localPath(StandardPaths.PicturesLocation, Qt.application.name + "_" + timestamp() + ".png"));
     }
 
+    function fileUrl(path) {
+        return "file:///" + path.replace(/^\/+/, "");
+    }
+
+    function applyRecorderFormat() {
+        const codecs = [MediaFormat.VideoCodec.H264, MediaFormat.VideoCodec.H265, MediaFormat.VideoCodec.AV1];
+        recorder.mediaFormat.fileFormat = MediaFormat.MPEG4;
+        recorder.mediaFormat.videoCodec = codecs[Math.max(0, Math.min(2, store.recCodec))];
+        recorder.mediaFormat.audioCodec = MediaFormat.AudioCodec.AAC;
+        recorder.encodingMode = MediaRecorder.AverageBitRateEncoding;
+        recorder.videoBitRate = store.recBitrateMbps * 1000000;
+        recorder.audioBitRate = 192000;
+    }
+
+    function startRolling() {
+        if (!replayActive || recorder.recorderState !== MediaRecorder.StoppedState)
+            return;
+        segId = segCounter++;
+        segPath = clipper.tempDir() + "/seg_" + timestamp() + "_" + segId + ".mp4";
+        applyRecorderFormat();
+        recorder.outputLocation = fileUrl(segPath);
+        recordAudio = currentAudio !== null;
+        Qt.callLater(() => recorder.record());
+    }
+
+    function clearSegments() {
+        segments = [];
+        if (!clipper.busy)
+            Qt.callLater(() => clipper.clearTempDir());
+    }
+
+    function stopRolling() {
+        rotating = false;
+        restartPending = false;
+        pendingSave = null;
+        userClip = false;
+        if (recorderRunning)
+            recorder.stop();
+        clearSegments();
+    }
+
+    // Codec / bitrate changed: start a fresh buffer (segments must share encoder settings).
+    function restartRolling() {
+        if (!replayActive)
+            return;
+        if (userClip || pendingSave) {
+            showStatus(qsTr("The new recording settings apply after the current clip."));
+            return;
+        }
+        clearSegments();
+        if (recorderRunning) {
+            restartPending = true;
+            recorder.stop();
+        } else {
+            startRolling();
+        }
+    }
+
+    function rotate() {
+        if (rotating || !recorderRunning)
+            return;
+        rotating = true;
+        recorder.stop();
+    }
+
+    // Drop segments no replay / open clip can still need.
+    function pruneSegments() {
+        if (clipper.busy)
+            return; // files may be in use; try at the next rotation
+        let keep = [];
+        let total = 0;
+        for (let i = segments.length - 1; i >= 0; i--) {
+            const seg = segments[i];
+            const neededByClip = userClip && seg.id >= clipStartId;
+            if (total < keepMs || neededByClip) {
+                keep.unshift(seg);
+                total += seg.durationMs;
+            } else {
+                clipper.removeFile(seg.path);
+            }
+        }
+        segments = keep;
+    }
+
+    function performSave(save) {
+        let list = [];
+        let out = "";
+        if (save.kind === "replay") {
+            let need = store.replaySeconds * 1000;
+            for (let i = segments.length - 1; i >= 0 && need > 0; i--) {
+                const seg = segments[i];
+                const from = Math.max(0, seg.durationMs - need);
+                list.unshift({ path: seg.path, fromMs: from, toMs: -1 });
+                need -= seg.durationMs - from;
+            }
+            out = Qt.application.name + "_replay_" + timestamp() + ".mp4";
+        } else {
+            for (let i = 0; i < segments.length; i++) {
+                const seg = segments[i];
+                if (seg.id < save.startId)
+                    continue;
+                list.push({ path: seg.path, fromMs: seg.id === save.startId ? save.startMs : 0, toMs: -1 });
+            }
+            out = Qt.application.name + "_" + timestamp() + ".mp4";
+        }
+        if (list.length === 0) {
+            showStatus(qsTr("Nothing recorded yet, try again in a moment."));
+            return;
+        }
+        clipper.extract(list, localPath(StandardPaths.MoviesLocation, out));
+    }
+
+    function saveReplay() {
+        if (!replayActive || (!recorderRunning && !rotating)) {
+            showStatus(store.replayEnabled ? qsTr("The replay buffer is starting, try again in a moment.") : qsTr("Turn on Instant Replay in the settings panel (Tab)."));
+            return;
+        }
+        if (pendingSave || clipper.busy) {
+            showStatus(qsTr("Still saving the previous clip..."));
+            return;
+        }
+        pendingSave = { kind: "replay" };
+        showStatus(qsTr("Saving the last %1 seconds...").arg(store.replaySeconds));
+        rotate(); // close the current segment so it can be read
+    }
+
     function toggleRecording() {
         if (!camera.active)
             return;
-        if (recording) {
+        if (replayActive) {
+            if (!recorderRunning) {
+                showStatus(qsTr("The replay buffer is starting, try again in a moment."));
+                return;
+            }
+            if (!userClip) {
+                userClip = true;
+                clipStartId = segId;
+                clipStartMs = recorder.duration;
+                showStatus(qsTr("Recording..."));
+            } else {
+                if (pendingSave) {
+                    showStatus(qsTr("Still saving the previous clip..."));
+                    return;
+                }
+                pendingSave = { kind: "clip", startId: clipStartId, startMs: clipStartMs };
+                userClip = false;
+                showStatus(qsTr("Saving the recording..."));
+                rotate();
+            }
+            return;
+        }
+        if (recorderRunning) {
             recorder.stop();
             return;
         }
+        applyRecorderFormat();
         recorder.outputLocation = StandardPaths.writableLocation(StandardPaths.MoviesLocation) + "/" + Qt.application.name + "_" + timestamp() + ".mp4";
         recordAudio = currentAudio !== null;
         Qt.callLater(() => recorder.record());
     }
 
+    function toggleMini() {
+        const w = Chiaki.window;
+        if (!mini) {
+            savedGeometry = { x: w.x, y: w.y, width: w.width, height: w.height, fullscreen: fullscreen, flags: w.flags };
+            if (fullscreen)
+                w.showNormal();
+            panelOpen = false;
+            const mw = 640, mh = 360;
+            w.flags = w.flags | Qt.WindowStaysOnTopHint;
+            w.width = mw;
+            w.height = mh;
+            w.x = Screen.virtualX + Screen.width - mw - 24;
+            w.y = Screen.virtualY + Screen.height - mh - 72;
+            w.show();
+            mini = true;
+        } else {
+            const g = savedGeometry;
+            w.flags = g.flags;
+            w.width = g.width;
+            w.height = g.height;
+            w.x = g.x;
+            w.y = g.y;
+            w.show();
+            if (g.fullscreen)
+                w.showFullScreen();
+            mini = false;
+        }
+    }
+
     function toggleFullscreen() {
+        if (mini)
+            toggleMini();
         if (fullscreen)
             Chiaki.window.showNormal();
         else
@@ -223,9 +431,23 @@ Rectangle {
             panelOpen = false;
             return;
         }
-        if (recording)
+        if (mini)
+            toggleMini();
+        if (userClip || pendingSave || clipper.busy) {
+            // finish saving the clip first, then leave
+            closeAfterSave = true;
+            if (userClip)
+                toggleRecording();
+            showStatus(qsTr("Saving the recording, closing afterwards..."));
+            return;
+        }
+        rotating = false;
+        restartPending = false;
+        if (recorderRunning && !pendingSave)
             recorder.stop();
         camera.active = false;
+        if (!clipper.busy && !pendingSave)
+            Qt.callLater(() => clipper.clearTempDir());
         root.closeCaptureCardView();
     }
 
@@ -255,7 +477,12 @@ Rectangle {
         case Qt.Key_H:
             uiVisible = !uiVisible; event.accepted = true; break;
         case Qt.Key_Tab:
-            panelOpen = !panelOpen; event.accepted = true; break;
+            if (!mini) panelOpen = !panelOpen;
+            event.accepted = true; break;
+        case Qt.Key_F9:
+            saveReplay(); event.accepted = true; break;
+        case Qt.Key_P:
+            toggleMini(); event.accepted = true; break;
         }
     }
 
@@ -287,19 +514,82 @@ Rectangle {
                 videoCodec: MediaFormat.VideoCodec.H264
                 audioCodec: MediaFormat.AudioCodec.AAC
             }
+            property real lastDuration: 0
+            onDurationChanged: lastDuration = duration
             onRecorderStateChanged: {
-                if (recorderState === MediaRecorder.RecordingState)
-                    view.showStatus(qsTr("Recording..."));
-                if (recorderState === MediaRecorder.StoppedState)
-                    view.recordAudio = false;
-                if (recorderState === MediaRecorder.StoppedState && actualLocation.toString() !== "")
-                    view.showStatus(qsTr("Recording saved: %1").arg(decodeURIComponent(actualLocation.toString().replace(/^file:\/\/\/?/, ""))));
+                if (recorderState !== MediaRecorder.StoppedState) {
+                    if (recorderState === MediaRecorder.RecordingState && !view.replayActive)
+                        view.showStatus(qsTr("Recording..."));
+                    return;
+                }
+                view.recordAudio = false;
+                if (view.rotating) {
+                    view.rotating = false;
+                    if (view.segPath !== "" && lastDuration > 0) {
+                        let segs = view.segments.slice();
+                        segs.push({ id: view.segId, path: view.segPath, durationMs: lastDuration });
+                        view.segments = segs;
+                    }
+                    if (view.pendingSave) {
+                        const save = view.pendingSave;
+                        view.pendingSave = null;
+                        view.performSave(save);
+                    }
+                    view.pruneSegments();
+                    view.startRolling();
+                } else if (view.restartPending) {
+                    view.restartPending = false;
+                    view.startRolling();
+                } else if (!view.replayActive && actualLocation.toString() !== "") {
+                    const path = clipper.localPath(actualLocation);
+                    view.lastClip = path;
+                    view.showStatus(qsTr("Recording saved: %1").arg(path));
+                }
             }
             onErrorOccurred: (error, errorString) => view.showStatus(qsTr("Recording failed: %1").arg(errorString))
         }
     }
 
     Binding { target: camera; property: "cameraFormat"; value: view.currentFormat; when: view.currentFormat !== null }
+
+    ClipExtractor {
+        id: clipper
+        onFinished: (ok, outPath, error) => {
+            if (view.closeAfterSave) {
+                view.closeAfterSave = false;
+                Qt.callLater(view.close);
+            }
+            if (ok) {
+                view.lastClip = outPath;
+                view.showStatus(qsTr("Clip saved: %1").arg(outPath));
+            } else {
+                view.showStatus(qsTr("Could not save the clip: %1").arg(error));
+            }
+        }
+    }
+
+    onReplayActiveChanged: {
+        if (replayActive)
+            Qt.callLater(startRolling);
+        else
+            stopRolling();
+    }
+    Connections {
+        target: store
+        function onRecCodecChanged() { view.restartRolling(); }
+        function onRecBitrateMbpsChanged() { view.restartRolling(); }
+    }
+
+    // rotate the rolling segments
+    Timer {
+        interval: 5000
+        repeat: true
+        running: view.replayActive
+        onTriggered: {
+            if (view.recorderRunning && !view.rotating && !view.pendingSave && recorder.duration > view.rotateMs)
+                view.rotate();
+        }
+    }
 
     AudioInput { id: audioIn; device: view.currentAudio ? view.currentAudio : devices.defaultAudioInput; volume: 1.0 }
     AudioPassthrough {
@@ -383,7 +673,7 @@ Rectangle {
     // ---------- top-left live chip ----------
     Rectangle {
         anchors { left: parent.left; top: parent.top; margins: 22 }
-        visible: camera.active
+        visible: camera.active && !view.mini
         opacity: view.uiVisible ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 250 } }
         radius: height / 2
@@ -406,6 +696,13 @@ Rectangle {
             Label { text: view.modeLabel(view.currentFormat) + "  ·  " + view.pixelFormatName(view.currentFormat); font.pixelSize: 14; opacity: 0.85 }
             Label { text: "·"; opacity: 0.5 }
             Label { text: view.enhance.name; font.pixelSize: 14; color: view.accent }
+            Label { text: "·"; opacity: 0.5; visible: view.replayActive }
+            Label {
+                visible: view.replayActive
+                text: view.recorderRunning ? qsTr("Replay %1 s").arg(store.replaySeconds) : qsTr("Replay starting...")
+                font.pixelSize: 14
+                color: view.recorderRunning ? "#30D158" : "#FF9F0A"
+            }
         }
     }
 
@@ -433,7 +730,7 @@ Rectangle {
 
     Rectangle {
         id: controlBar
-        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: view.uiVisible ? 28 : -height }
+        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: view.uiVisible ? (view.mini ? 12 : 28) : -height }
         Behavior on anchors.bottomMargin { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
         height: 72
         width: barRow.implicitWidth + 28
@@ -459,8 +756,16 @@ Rectangle {
                 keepColors: true
                 onClicked: view.toggleRecording()
             }
+            BarButton {
+                iconPath: "qrc:/icons/vp-replay.svg"
+                tip: qsTr("Save the last %1 s").arg(store.replaySeconds) + " (F9)"
+                visible: view.replayActive
+                enabled: view.recorderRunning && !clipper.busy
+                onClicked: view.saveReplay()
+            }
             BarButton { iconPath: "qrc:/icons/vp-sparkle.svg"; tip: qsTr("Picture: %1").arg(view.enhance.name) + " (E)"; active: store.enhanceMode > 0; visible: view.currentDevice !== null; onClicked: view.cycleEnhance() }
-            BarButton { iconPath: "qrc:/icons/vp-tune.svg"; tip: qsTr("Settings") + " (Tab)"; active: view.panelOpen; visible: view.currentDevice !== null; onClicked: view.panelOpen = !view.panelOpen }
+            BarButton { iconPath: "qrc:/icons/vp-tune.svg"; tip: qsTr("Settings") + " (Tab)"; active: view.panelOpen; visible: view.currentDevice !== null && !view.mini; onClicked: view.panelOpen = !view.panelOpen }
+            BarButton { iconPath: "qrc:/icons/vp-pip.svg"; tip: (view.mini ? qsTr("Normal window") : qsTr("Mini window (always on top)")) + " (P)"; active: view.mini; visible: view.currentDevice !== null; onClicked: view.toggleMini() }
             BarButton { iconPath: view.fullscreen ? "qrc:/icons/vp-fullscreen-exit.svg" : "qrc:/icons/vp-fullscreen.svg"; tip: (view.fullscreen ? qsTr("Window") : qsTr("Fullscreen")) + " (F11)"; onClicked: view.toggleFullscreen() }
         }
     }
@@ -478,7 +783,7 @@ Rectangle {
         id: panel
         width: Math.min(440, parent.width - 40)
         anchors { top: parent.top; bottom: parent.bottom; topMargin: 20; bottomMargin: 120 }
-        x: view.panelOpen ? parent.width - width - 20 : parent.width + 10
+        x: view.panelOpen && !view.mini ? parent.width - width - 20 : parent.width + 10
         Behavior on x { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
         visible: x < parent.width
         radius: 24
@@ -629,6 +934,71 @@ Rectangle {
                           + qsTr("If the sound comes before the picture, increase the delay until it matches.")
                 }
 
+                SectionTitle { text: qsTr("RECORDING & INSTANT REPLAY") }
+                RowLayout {
+                    Layout.fillWidth: true
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Label { text: qsTr("Instant Replay"); font.pixelSize: 15 }
+                        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Keeps the last moments in the background; save them any time with F9. Uses the graphics card's video encoder continuously."); font.pixelSize: 12; opacity: 0.6 }
+                    }
+                    Switch { checked: store.replayEnabled; focusPolicy: Qt.NoFocus; onToggled: store.replayEnabled = checked }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: store.replayEnabled
+                    Label { text: qsTr("Replay length"); font.pixelSize: 15; Layout.fillWidth: true }
+                    ComboBox {
+                        Layout.preferredWidth: 150
+                        focusPolicy: Qt.NoFocus
+                        readonly property var values: [30, 60, 120]
+                        model: [qsTr("30 seconds"), qsTr("1 minute"), qsTr("2 minutes")]
+                        currentIndex: Math.max(0, values.indexOf(store.replaySeconds))
+                        onActivated: (i) => store.replaySeconds = values[i]
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Label { text: qsTr("Video codec"); font.pixelSize: 15; Layout.fillWidth: true }
+                    ComboBox {
+                        Layout.preferredWidth: 230
+                        focusPolicy: Qt.NoFocus
+                        enabled: !view.recording
+                        model: [qsTr("H.264 (most compatible)"), qsTr("HEVC (half the size)"), qsTr("AV1 (RTX 40, most efficient)")]
+                        currentIndex: store.recCodec
+                        onActivated: (i) => store.recCodec = i
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Label { text: qsTr("Recording quality"); font.pixelSize: 15; Layout.fillWidth: true }
+                    ComboBox {
+                        Layout.preferredWidth: 230
+                        focusPolicy: Qt.NoFocus
+                        enabled: !view.recording
+                        readonly property var values: [20, 40, 80]
+                        model: [qsTr("Good (20 Mbps)"), qsTr("High (40 Mbps)"), qsTr("Maximum (80 Mbps)")]
+                        currentIndex: Math.max(0, values.indexOf(store.recBitrateMbps))
+                        onActivated: (i) => store.recBitrateMbps = values[i]
+                    }
+                }
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 12
+                    opacity: 0.6
+                    text: qsTr("Recordings and replays are saved to your Videos folder. The graphics card's hardware encoder (NVENC on NVIDIA) is used automatically when available.")
+                }
+                Button {
+                    visible: view.lastClip !== ""
+                    flat: true
+                    icon.source: "qrc:/icons/vp-folder.svg"
+                    text: qsTr("Show last recording")
+                    focusPolicy: Qt.NoFocus
+                    onClicked: clipper.showInFolder(view.lastClip)
+                }
+
                 SectionTitle { text: qsTr("SHORTCUTS") }
                 Label {
                     Layout.fillWidth: true
@@ -636,7 +1006,7 @@ Rectangle {
                     font.pixelSize: 13
                     opacity: 0.6
                     lineHeight: 1.3
-                    text: qsTr("F11 fullscreen · S screenshot · R record · E picture mode · Tab settings · H hide · Esc back")
+                    text: qsTr("F11 fullscreen · S screenshot · R record · F9 save replay · E picture mode · P mini window · Tab settings · H hide · Esc back")
                 }
             }
         }

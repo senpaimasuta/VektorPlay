@@ -16,7 +16,14 @@ for msg in root.iter("message"):
     tr = msg.find("translation")
     total += 1
     if src in TR and TR[src] != src:
-        tr.text = TR[src]
+        forms = tr.findall("numerusform")
+        if msg.get("numerus") == "yes":
+            if not forms:
+                forms = [ET.SubElement(tr, "numerusform")]
+            for f in forms:
+                f.text = TR[src]
+        else:
+            tr.text = TR[src]
         tr.attrib.pop("type", None)
         done += 1
     else:

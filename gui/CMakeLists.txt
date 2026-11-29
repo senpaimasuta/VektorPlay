@@ -56,6 +56,8 @@ set(SOURCE_FILES
 	src/systemdinhibit.cpp
 	include/audiopassthrough.h
 	src/audiopassthrough.cpp
+	include/clipextractor.h
+	src/clipextractor.cpp
 	)
 set(RESOURCE_FILES "")
 
@@ -110,6 +112,7 @@ target_link_libraries(placebo-libav-impl PkgConfig::LIBPLACEBO FFMPEG::avcodec F
 target_link_libraries(chiaki PkgConfig::LIBPLACEBO placebo-libav-impl)
 
 target_link_libraries(chiaki chiaki-lib)
+target_link_libraries(chiaki FFMPEG::avformat FFMPEG::avcodec FFMPEG::avutil) # VektorPlay: clip extraction (stream copy)
 if(CHIAKI_ENABLE_CLI)
 	add_definitions(-DCHIAKI_ENABLE_CLI)
 	target_link_libraries(chiaki chiaki-cli-lib)

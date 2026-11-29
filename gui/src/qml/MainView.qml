@@ -1,3 +1,4 @@
+import QtCore
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
@@ -8,12 +9,23 @@ import org.streetpea.chiaking
 Pane {
     padding: 0
     id: consolePane
+    // VektorPlay
+    Settings {
+        id: setupStore
+        category: "setup"
+        property bool wizardDone: false
+    }
+    readonly property int visibleHostCount: Chiaki.hosts.filter(h => h.display).length
+    readonly property bool anyRegisteredHost: Chiaki.hosts.some(h => h.registered)
+
     StackView.onActivated: {
         forceActiveFocus(Qt.TabFocusReason);
         if(!Chiaki.autoConnect && !root.initialAsk && !Chiaki.window.directStream)
         {
             root.initialAsk = true;
-            if(Chiaki.settings.addSteamShortcutAsk && (typeof Chiaki.createSteamShortcut === "function"))
+            if(!setupStore.wizardDone && !anyRegisteredHost)
+                root.showSetupWizard();
+            else if(Chiaki.settings.addSteamShortcutAsk && (typeof Chiaki.createSteamShortcut === "function"))
                 root.showRemindDialog(qsTr("Official Steam artwork + controller layout"), qsTr("Would you like to either create a new non-Steam game for %1\nor update an existing non-Steam game with the official artwork and controller layout?").arg(Qt.application.name) + "\n\n" + qsTr("(Note: If you select no now and want to do this later, click the button or press R3 from the main menu.)"), false, () => root.showSteamShortcutDialog(true));
             else if(Chiaki.settings.remotePlayAsk)
             {
@@ -169,9 +181,25 @@ Pane {
             }
 
             Button {
+                id: setupWizardButton
+                Layout.fillHeight: true
+                Layout.preferredWidth: 76
+                flat: true
+                icon.source: "qrc:/icons/vp-wizard.svg"
+                icon.width: 40
+                icon.height: 40
+                focusPolicy: Qt.NoFocus
+                onClicked: root.showSetupWizard()
+                Material.roundedScale: Material.SmallScale
+                ToolTip.visible: hovered
+                ToolTip.delay: 500
+                ToolTip.text: qsTr("Setup wizard")
+            }
+
+            Button {
                 id: captureCardButton
                 Layout.fillHeight: true
-                Layout.preferredWidth: 260
+                Layout.preferredWidth: 230
                 flat: true
                 text: qsTr("Capture Card")
                 icon.source: "qrc:/icons/capture-card.svg"
@@ -197,11 +225,128 @@ Pane {
         }
     }
 
+    // VektorPlay: update banner
+    Rectangle {
+        id: updateBanner
+        anchors {
+            top: toolBar.bottom
+            left: parent.left
+            right: parent.right
+            margins: visible ? 16 : 0
+        }
+        visible: root.updateInfo !== null
+        height: visible ? 72 : 0
+        radius: 16
+        color: "#16304A"
+        border.color: "#2FD8FF"
+        RowLayout {
+            anchors { fill: parent; leftMargin: 20; rightMargin: 12 }
+            spacing: 14
+            Image { source: "qrc:/icons/vp-update.svg"; sourceSize: Qt.size(32, 32) }
+            Label {
+                Layout.fillWidth: true
+                elide: Text.ElideRight
+                font.pixelSize: 18
+                text: root.updateInfo ? qsTr("A new version of %1 is available: %2 (you have %3)").arg(Qt.application.name).arg(root.updateInfo.version).arg(Qt.application.version) : ""
+            }
+            Button {
+                text: qsTr("What's new?")
+                flat: true
+                focusPolicy: Qt.NoFocus
+                onClicked: Qt.openUrlExternally(root.updateInfo.notesUrl)
+            }
+            Button {
+                text: qsTr("Download")
+                highlighted: true
+                focusPolicy: Qt.NoFocus
+                Material.roundedScale: Material.FullScale
+                onClicked: Qt.openUrlExternally(root.updateInfo.url)
+            }
+            Button {
+                text: qsTr("Later")
+                flat: true
+                focusPolicy: Qt.NoFocus
+                onClicked: root.dismissUpdate()
+            }
+        }
+    }
+
+    // VektorPlay: shown while no console is listed
+    Rectangle {
+        id: emptyState
+        z: 2
+        anchors.centerIn: hostsView
+        width: Math.min(parent.width - 80, 900)
+        height: emptyCol.implicitHeight + 56
+        radius: 22
+        color: "#131731"
+        border.color: "#1FFFFFFF"
+        visible: consolePane.visibleHostCount === 0
+        ColumnLayout {
+            id: emptyCol
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 28 }
+            spacing: 10
+            Label {
+                text: Chiaki.discoveryEnabled ? qsTr("Looking for your PS5...") : qsTr("Console search is off")
+                font.pixelSize: 26
+                font.weight: Font.DemiBold
+            }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                opacity: 0.7
+                font.pixelSize: 16
+                text: Chiaki.discoveryEnabled
+                      ? qsTr("If it does not appear within a few seconds:")
+                      : qsTr("Turn on the search button at the bottom left, or add the console by IP address.")
+            }
+            Repeater {
+                model: Chiaki.discoveryEnabled ? [
+                    qsTr("Turn on Remote Play on the PS5: Settings > System > Remote Play."),
+                    qsTr("The PC and the PS5 must be on the same network (not a guest network, VPN off)."),
+                    qsTr("Allow %1 in Windows Firewall for private networks.").arg(Qt.application.name),
+                    qsTr("Find the PS5's IP: Settings > Network > Connection Status > View Connection Status.")
+                ] : []
+                delegate: Label {
+                    required property string modelData
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 15
+                    opacity: 0.85
+                    text: "•  " + modelData
+                }
+            }
+            RowLayout {
+                Layout.topMargin: 8
+                spacing: 12
+                Button {
+                    text: qsTr("Setup wizard")
+                    highlighted: true
+                    focusPolicy: Qt.NoFocus
+                    Material.roundedScale: Material.FullScale
+                    onClicked: root.showSetupWizard()
+                }
+                Button {
+                    text: qsTr("Add by IP address")
+                    flat: true
+                    focusPolicy: Qt.NoFocus
+                    onClicked: root.showManualHostDialog()
+                }
+                Button {
+                    text: qsTr("Capture Card")
+                    flat: true
+                    focusPolicy: Qt.NoFocus
+                    onClicked: root.showCaptureCardView()
+                }
+            }
+        }
+    }
+
     ListView {
         id: hostsView
         keyNavigationWraps: true
         anchors {
-            top: toolBar.bottom
+            top: updateBanner.bottom
             left: parent.left
             right: parent.right
             bottom: parent.bottom

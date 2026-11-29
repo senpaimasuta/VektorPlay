@@ -9,6 +9,25 @@ import "controls" as C
 
 DialogView {
     id: dialog
+
+    // VektorPlay: Sony sometimes blocks the embedded login page ("Can't connect to the server").
+    // Detect it and switch to the external browser flow automatically.
+    property bool autoFallback: false
+    property Timer fallbackTimer: Timer {
+        interval: 2000
+        repeat: true
+        running: webView.visible && webView.web !== null && !dialog.autoFallback
+        onTriggered: {
+            if (!webView.web || typeof webView.web.runJavaScript !== "function")
+                return;
+            webView.web.runJavaScript("document.body ? document.body.innerText : ''", function(text) {
+                if (!dialog.autoFallback && /can't connect to the server|cannot connect to the server|unable to connect|sunucuya bağlanılamıyor|sunucuya bağlanılamadı|bir hata oluştu|an error has occurred|access denied/i.test(text || "")) {
+                    dialog.autoFallback = true;
+                    extBrowserButton.clicked();
+                }
+            });
+        }
+    }
     property var psnurl
     property var expired
     property bool closing: false
@@ -301,6 +320,19 @@ DialogView {
             columns: 2
             rowSpacing: 10
             columnSpacing: 20
+
+            Label {
+                Layout.columnSpan: 2
+                Layout.preferredWidth: 760
+                Layout.bottomMargin: 16
+                wrapMode: Text.Wrap
+                font.pixelSize: 17
+                lineHeight: 1.25
+                text: (dialog.autoFallback ? qsTr("The PlayStation sign-in page could not be opened inside the app, so we continue in your normal web browser.") + "\n\n" : "")
+                      + qsTr("1. Sign in with your PSN account in the browser that opened (the link is also copied to the clipboard).")
+                      + "\n" + qsTr("2. After signing in the page may look empty or show an error - that is normal. Copy the full address from the address bar.")
+                      + "\n" + qsTr("3. Come back here and click \"Click to Paste URL\".")
+            }
 
             Label {
                 text: qsTr("Open Web Browser with copied URL")

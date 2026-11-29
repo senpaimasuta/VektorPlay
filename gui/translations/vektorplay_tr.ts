@@ -244,6 +244,145 @@
         <source>If the sound comes before the picture, increase the delay until it matches.</source>
         <translation>Ses görüntüden önce geliyorsa, eşleşene kadar gecikmeyi artırın.</translation>
     </message>
+    <message>
+        <source>The new recording settings apply after the current clip.</source>
+        <translation>Yeni kayıt ayarları mevcut klipten sonra geçerli olur.</translation>
+    </message>
+    <message>
+        <source>Nothing recorded yet, try again in a moment.</source>
+        <translation>Henüz bir şey kaydedilmedi, birazdan tekrar deneyin.</translation>
+    </message>
+    <message>
+        <source>The replay buffer is starting, try again in a moment.</source>
+        <translation>Anlık tekrar arabelleği başlıyor, birazdan tekrar deneyin.</translation>
+    </message>
+    <message>
+        <source>Turn on Instant Replay in the settings panel (Tab).</source>
+        <translation>Ayarlar panelinden (Tab) Anlık Tekrar'ı açın.</translation>
+    </message>
+    <message>
+        <source>Still saving the previous clip...</source>
+        <translation>Önceki klip hâlâ kaydediliyor...</translation>
+    </message>
+    <message>
+        <source>Saving the last %1 seconds...</source>
+        <translation>Son %1 saniye kaydediliyor...</translation>
+    </message>
+    <message>
+        <source>Saving the recording...</source>
+        <translation>Kayıt kaydediliyor...</translation>
+    </message>
+    <message>
+        <source>Saving the recording, closing afterwards...</source>
+        <translation>Kayıt kaydediliyor, ardından kapanacak...</translation>
+    </message>
+    <message>
+        <source>Clip saved: %1</source>
+        <translation>Klip kaydedildi: %1</translation>
+    </message>
+    <message>
+        <source>Could not save the clip: %1</source>
+        <translation>Klip kaydedilemedi: %1</translation>
+    </message>
+    <message>
+        <source>Replay %1 s</source>
+        <translation>Tekrar %1 sn</translation>
+    </message>
+    <message>
+        <source>Replay starting...</source>
+        <translation>Tekrar başlıyor...</translation>
+    </message>
+    <message>
+        <source>Save the last %1 s</source>
+        <translation>Son %1 sn'yi kaydet</translation>
+    </message>
+    <message>
+        <source>Normal window</source>
+        <translation>Normal pencere</translation>
+    </message>
+    <message>
+        <source>Mini window (always on top)</source>
+        <translation>Mini pencere (her zaman üstte)</translation>
+    </message>
+    <message>
+        <source>RECORDING &amp; INSTANT REPLAY</source>
+        <translation>KAYIT &amp; ANLIK TEKRAR</translation>
+    </message>
+    <message>
+        <source>Instant Replay</source>
+        <translation>Anlık Tekrar</translation>
+    </message>
+    <message>
+        <source>Keeps the last moments in the background; save them any time with F9. Uses the graphics card's video encoder continuously.</source>
+        <translation>Son anları arka planda tutar; istediğiniz an F9 ile kaydedin. Ekran kartının video kodlayıcısını sürekli kullanır.</translation>
+    </message>
+    <message>
+        <source>Replay length</source>
+        <translation>Tekrar süresi</translation>
+    </message>
+    <message>
+        <source>30 seconds</source>
+        <translation>30 saniye</translation>
+    </message>
+    <message>
+        <source>1 minute</source>
+        <translation>1 dakika</translation>
+    </message>
+    <message>
+        <source>2 minutes</source>
+        <translation>2 dakika</translation>
+    </message>
+    <message>
+        <source>Video codec</source>
+        <translation>Video codec'i</translation>
+    </message>
+    <message>
+        <source>H.264 (most compatible)</source>
+        <translation>H.264 (en uyumlu)</translation>
+    </message>
+    <message>
+        <source>HEVC (half the size)</source>
+        <translation>HEVC (yarı boyut)</translation>
+    </message>
+    <message>
+        <source>AV1 (RTX 40, most efficient)</source>
+        <translation>AV1 (RTX 40, en verimli)</translation>
+    </message>
+    <message>
+        <source>Recording quality</source>
+        <translation>Kayıt kalitesi</translation>
+    </message>
+    <message>
+        <source>Good (20 Mbps)</source>
+        <translation>İyi (20 Mbps)</translation>
+    </message>
+    <message>
+        <source>High (40 Mbps)</source>
+        <translation>Yüksek (40 Mbps)</translation>
+    </message>
+    <message>
+        <source>Maximum (80 Mbps)</source>
+        <translation>Maksimum (80 Mbps)</translation>
+    </message>
+    <message>
+        <source>Recordings and replays are saved to your Videos folder. The graphics card's hardware encoder (NVENC on NVIDIA) is used automatically when available.</source>
+        <translation>Kayıtlar ve tekrarlar Videolar klasörünüze kaydedilir. Varsa ekran kartının donanım kodlayıcısı (NVIDIA'da NVENC) otomatik kullanılır.</translation>
+    </message>
+    <message>
+        <source>Show last recording</source>
+        <translation>Son kaydı göster</translation>
+    </message>
+    <message>
+        <source>F11 fullscreen · S screenshot · R record · F9 save replay · E picture mode · P mini window · Tab settings · H hide · Esc back</source>
+        <translation>F11 tam ekran · S ekran görüntüsü · R kayıt · F9 tekrarı kaydet · E görüntü modu · P mini pencere · Tab ayarlar · H gizle · Esc geri</translation>
+    </message>
+</context>
+<context>
+    <name>ClipExtractor</name>
+    <message>
+        <source>A clip is already being saved</source>
+        <translation type="unfinished" />
+    </message>
 </context>
 <context>
     <name>ConfirmDialog</name>
@@ -519,6 +658,22 @@ Neden: %1</translation>
         <source>Would you like to use automatic registration (must be main PS4 console registered to your PSN)?</source>
         <translation>Otomatik kaydı kullanmak ister misiniz (PSN hesabınızda ana PS4 konsolu olmalıdır)?</translation>
     </message>
+    <message>
+        <source>Could not check for updates (HTTP %1).</source>
+        <translation>Güncellemeler denetlenemedi (HTTP %1).</translation>
+    </message>
+    <message>
+        <source>Could not check for updates.</source>
+        <translation>Güncellemeler denetlenemedi.</translation>
+    </message>
+    <message>
+        <source>You have the latest version (%1).</source>
+        <translation>En son sürümü kullanıyorsunuz (%1).</translation>
+    </message>
+    <message>
+        <source>Version %1 is available.</source>
+        <translation>%1 sürümü çıktı.</translation>
+    </message>
 </context>
 <context>
     <name>MainView</name>
@@ -678,6 +833,62 @@ Bu şunları sağlar:
         <source>Not registered</source>
         <translation>Kayıtsız</translation>
     </message>
+    <message>
+        <source>Setup wizard</source>
+        <translation>Kurulum sihirbazı</translation>
+    </message>
+    <message>
+        <source>A new version of %1 is available: %2 (you have %3)</source>
+        <translation>%1 için yeni sürüm var: %2 (sizdeki %3)</translation>
+    </message>
+    <message>
+        <source>What's new?</source>
+        <translation>Neler yeni?</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <translation>İndir</translation>
+    </message>
+    <message>
+        <source>Later</source>
+        <translation>Sonra</translation>
+    </message>
+    <message>
+        <source>Looking for your PS5...</source>
+        <translation>PS5'iniz aranıyor...</translation>
+    </message>
+    <message>
+        <source>Console search is off</source>
+        <translation>Konsol arama kapalı</translation>
+    </message>
+    <message>
+        <source>If it does not appear within a few seconds:</source>
+        <translation>Birkaç saniye içinde görünmezse:</translation>
+    </message>
+    <message>
+        <source>Turn on the search button at the bottom left, or add the console by IP address.</source>
+        <translation>Sol alttaki arama düğmesini açın ya da konsolu IP adresiyle ekleyin.</translation>
+    </message>
+    <message>
+        <source>Turn on Remote Play on the PS5: Settings &gt; System &gt; Remote Play.</source>
+        <translation>PS5'te Uzaktan Oynatma'yı açın: Ayarlar &gt; Sistem &gt; Uzaktan Oynatma.</translation>
+    </message>
+    <message>
+        <source>The PC and the PS5 must be on the same network (not a guest network, VPN off).</source>
+        <translation>PC ve PS5 aynı ağda olmalı (misafir ağı değil, VPN kapalı).</translation>
+    </message>
+    <message>
+        <source>Allow %1 in Windows Firewall for private networks.</source>
+        <translation>Windows Güvenlik Duvarı'nda %1 uygulamasına özel ağlar için izin verin.</translation>
+    </message>
+    <message>
+        <source>Find the PS5's IP: Settings &gt; Network &gt; Connection Status &gt; View Connection Status.</source>
+        <translation>PS5'in IP adresi: Ayarlar &gt; Ağ &gt; Bağlantı Durumu &gt; Bağlantı Durumunu Görüntüle.</translation>
+    </message>
+    <message>
+        <source>Add by IP address</source>
+        <translation>IP adresiyle ekle</translation>
+    </message>
 </context>
 <context>
     <name>ManualHostDialog</name>
@@ -756,6 +967,22 @@ Bu şunları sağlar:
         <source>Use external browser</source>
         <translation>Harici tarayıcı kullan</translation>
     </message>
+    <message>
+        <source>The PlayStation sign-in page could not be opened inside the app, so we continue in your normal web browser.</source>
+        <translation>PlayStation giriş sayfası uygulamanın içinde açılamadı, bu yüzden normal web tarayıcınızda devam ediyoruz.</translation>
+    </message>
+    <message>
+        <source>1. Sign in with your PSN account in the browser that opened (the link is also copied to the clipboard).</source>
+        <translation>1. Açılan tarayıcıda PSN hesabınızla giriş yapın (bağlantı panoya da kopyalandı).</translation>
+    </message>
+    <message>
+        <source>2. After signing in the page may look empty or show an error - that is normal. Copy the full address from the address bar.</source>
+        <translation>2. Girişten sonra sayfa boş görünebilir ya da hata gösterebilir - bu normaldir. Adres çubuğundaki tam adresi kopyalayın.</translation>
+    </message>
+    <message>
+        <source>3. Come back here and click "Click to Paste URL".</source>
+        <translation>3. Buraya dönüp "Bağlantıyı yapıştırmak için tıklayın" düğmesine basın.</translation>
+    </message>
 </context>
 <context>
     <name>PSNTokenDialog</name>
@@ -798,6 +1025,22 @@ Bu şunları sağlar:
     <message>
         <source>Use external browser</source>
         <translation>Harici tarayıcı kullan</translation>
+    </message>
+    <message>
+        <source>The PlayStation sign-in page could not be opened inside the app, so we continue in your normal web browser.</source>
+        <translation>PlayStation giriş sayfası uygulamanın içinde açılamadı, bu yüzden normal web tarayıcınızda devam ediyoruz.</translation>
+    </message>
+    <message>
+        <source>1. Sign in with your PSN account in the browser that opened (the link is also copied to the clipboard).</source>
+        <translation>1. Açılan tarayıcıda PSN hesabınızla giriş yapın (bağlantı panoya da kopyalandı).</translation>
+    </message>
+    <message>
+        <source>2. After signing in the page may look empty or show an error - that is normal. Copy the full address from the address bar.</source>
+        <translation>2. Girişten sonra sayfa boş görünebilir ya da hata gösterebilir - bu normaldir. Adres çubuğundaki tam adresi kopyalayın.</translation>
+    </message>
+    <message>
+        <source>3. Come back here and click "Click to Paste URL".</source>
+        <translation>3. Buraya dönüp "Bağlantıyı yapıştırmak için tıklayın" düğmesine basın.</translation>
     </message>
 </context>
 <context>
@@ -2885,6 +3128,231 @@ Bu şunları sağlar:
 Please use Steam to map controller or disable Steam Input for the controller before mapping here.</source>
         <translation>Bu kontrolcü Steam tarafından yönetiliyor.
 Eşleme için Steam'i kullanın ya da burada eşlemeden önce bu kontrolcü için Steam Input'u kapatın.</translation>
+    </message>
+    <message>
+        <source>Updates:</source>
+        <translation>Güncellemeler:</translation>
+    </message>
+    <message>
+        <source>Check for a new version on start</source>
+        <translation>Açılışta yeni sürümü denetle</translation>
+    </message>
+    <message>
+        <source>Checking...</source>
+        <translation>Denetleniyor...</translation>
+    </message>
+    <message>
+        <source>Check now</source>
+        <translation>Şimdi denetle</translation>
+    </message>
+</context>
+<context>
+    <name>SetupWizardView</name>
+    <message>
+        <source>Setup</source>
+        <translation>Kur</translation>
+    </message>
+    <message>
+        <source>Skip setup</source>
+        <translation>Kurulumu atla</translation>
+    </message>
+    <message>
+        <source>Welcome to %1</source>
+        <translation>%1'e hoş geldiniz</translation>
+    </message>
+    <message>
+        <source>How do you want to play your PlayStation on this PC?</source>
+        <translation>PlayStation'ınızı bu bilgisayarda nasıl oynamak istersiniz?</translation>
+    </message>
+    <message>
+        <source>Remote Play</source>
+        <translation>Uzaktan Oynatma</translation>
+    </message>
+    <message>
+        <source>Over your home network or the internet. No cables needed. Up to 1080p 60 fps.</source>
+        <translation>Ev ağınız ya da internet üzerinden. Kablo gerekmez. 1080p 60 fps'ye kadar.</translation>
+    </message>
+    <message>
+        <source>Capture Card</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <source>PS5 HDMI -&gt; capture card -&gt; PC. Lowest latency, no network needed.</source>
+        <translation>PS5 HDMI -&gt; capture card -&gt; PC. En düşük gecikme, ağ gerekmez.</translation>
+    </message>
+    <message>
+        <source>Prepare your PS5</source>
+        <translation>PS5'inizi hazırlayın</translation>
+    </message>
+    <message>
+        <source>Do this once on the console:</source>
+        <translation>Konsolda bunları bir kez yapın:</translation>
+    </message>
+    <message>
+        <source>Turn on Remote Play</source>
+        <translation>Uzaktan Oynatma'yı açın</translation>
+    </message>
+    <message>
+        <source>PS5: Settings &gt; System &gt; Remote Play &gt; Enable Remote Play</source>
+        <translation>PS5: Ayarlar &gt; Sistem &gt; Uzaktan Oynatma &gt; Uzaktan Oynatmayı Etkinleştir</translation>
+    </message>
+    <message>
+        <source>Allow waking the PS5 from rest mode (recommended)</source>
+        <translation>PS5'in dinlenme modundan uyandırılmasına izin verin (önerilir)</translation>
+    </message>
+    <message>
+        <source>PS5: Settings &gt; System &gt; Power Saving &gt; Features Available in Rest Mode &gt; turn on "Stay Connected to the Internet" and "Enable Turning On PS5 from Network"</source>
+        <translation>PS5: Ayarlar &gt; Sistem &gt; Güç Tasarrufu &gt; Dinlenme Modunda Kullanılabilen Özellikler &gt; "İnternete Bağlı Kal" ve "PS5'in Ağdan Açılmasını Etkinleştir" seçeneklerini açın</translation>
+    </message>
+    <message>
+        <source>Connect the PS5 and this PC to the same router</source>
+        <translation>PS5'i ve bu bilgisayarı aynı modeme bağlayın</translation>
+    </message>
+    <message>
+        <source>A cable for the PS5 gives the best picture. Guest Wi-Fi and VPNs can block the connection.</source>
+        <translation>PS5'i kabloyla bağlamak en iyi görüntüyü verir. Misafir Wi-Fi ağları ve VPN'ler bağlantıyı engelleyebilir.</translation>
+    </message>
+    <message>
+        <source>Find your PS5</source>
+        <translation>PS5'inizi bulun</translation>
+    </message>
+    <message numerus="yes">
+        <source>Found %n console(s). Select yours:</source>
+        <translation>
+            <numerusform>%n konsol bulundu. Sizinkini seçin:</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Searching your network for a PS5... (%1 s)</source>
+        <translation>Ağınızda PS5 aranıyor... (%1 sn)</translation>
+    </message>
+    <message>
+        <source>Registered</source>
+        <translation>Kayıtlı</translation>
+    </message>
+    <message>
+        <source>Standby</source>
+        <translation>Dinlenme</translation>
+    </message>
+    <message>
+        <source>Ready</source>
+        <translation>Hazır</translation>
+    </message>
+    <message>
+        <source>Added manually</source>
+        <translation>Elle eklendi</translation>
+    </message>
+    <message>
+        <source>No PS5 found yet. Check:</source>
+        <translation>Henüz PS5 bulunamadı. Şunları kontrol edin:</translation>
+    </message>
+    <message>
+        <source>The PS5 is on or in rest mode with the network options from the previous step turned on.</source>
+        <translation>PS5 açık ya da dinlenme modunda ve önceki adımdaki ağ seçenekleri açık.</translation>
+    </message>
+    <message>
+        <source>The PC and the PS5 are on the same network (not a guest network; Wi-Fi "AP/client isolation" off).</source>
+        <translation>PC ve PS5 aynı ağda (misafir ağı değil; Wi-Fi "AP/istemci yalıtımı" kapalı).</translation>
+    </message>
+    <message>
+        <source>Windows Firewall allows %1 on private networks, and any VPN is turned off.</source>
+        <translation>Windows Güvenlik Duvarı özel ağlarda %1 uygulamasına izin veriyor ve VPN kapalı.</translation>
+    </message>
+    <message>
+        <source>Still nothing? Add the PS5 by its IP address: PS5 Settings &gt; Network &gt; Connection Status &gt; View Connection Status.</source>
+        <translation>Hâlâ yok mu? PS5'i IP adresiyle ekleyin: PS5 Ayarlar &gt; Ağ &gt; Bağlantı Durumu &gt; Bağlantı Durumunu Görüntüle.</translation>
+    </message>
+    <message>
+        <source>Add by IP address</source>
+        <translation>IP adresiyle ekle</translation>
+    </message>
+    <message>
+        <source>Search again</source>
+        <translation>Tekrar ara</translation>
+    </message>
+    <message>
+        <source>Link this PC with your PS5</source>
+        <translation>Bu bilgisayarı PS5'inizle eşleştirin</translation>
+    </message>
+    <message>
+        <source>Console: %1</source>
+        <translation>Konsol: %1</translation>
+    </message>
+    <message>
+        <source>Console: %1 (%2)</source>
+        <translation>Konsol: %1 (%2)</translation>
+    </message>
+    <message>
+        <source>With a PIN (recommended)</source>
+        <translation>PIN ile (önerilir)</translation>
+    </message>
+    <message>
+        <source>On the PS5 open Settings &gt; System &gt; Remote Play &gt; Link Device</source>
+        <translation>PS5'te Ayarlar &gt; Sistem &gt; Uzaktan Oynatma &gt; Cihazı Eşleştir'i açın</translation>
+    </message>
+    <message>
+        <source>An 8-digit code appears on the TV.</source>
+        <translation>Ekranda 8 haneli bir kod görünür.</translation>
+    </message>
+    <message>
+        <source>Click the button below and enter your PSN online ID and the code</source>
+        <translation>Aşağıdaki düğmeye tıklayıp PSN çevrimiçi kimliğinizi ve kodu girin</translation>
+    </message>
+    <message>
+        <source>Use "Public Lookup" to fill in the account ID automatically.</source>
+        <translation>Hesap ID'sini otomatik doldurmak için "Herkese Açık Arama"yı kullanın.</translation>
+    </message>
+    <message>
+        <source>Enter the PIN</source>
+        <translation>PIN'i gir</translation>
+    </message>
+    <message>
+        <source>With your PSN account</source>
+        <translation>PSN hesabınızla</translation>
+    </message>
+    <message>
+        <source>Signs in to PlayStation Network once. Needed for playing away from home without router setup. If the sign-in page does not open, the app switches to your normal browser.</source>
+        <translation>PlayStation Network'e bir kez giriş yapılır. Modem ayarı yapmadan evin dışından oynamak için gerekir. Giriş sayfası açılmazsa uygulama normal tarayıcınıza geçer.</translation>
+    </message>
+    <message>
+        <source>Sign in to PSN</source>
+        <translation>PSN'e giriş yap</translation>
+    </message>
+    <message>
+        <source>This page moves on by itself when the PS5 is linked.</source>
+        <translation>PS5 eşleşince bu sayfa kendiliğinden ilerler.</translation>
+    </message>
+    <message>
+        <source>You're all set!</source>
+        <translation>Her şey hazır!</translation>
+    </message>
+    <message>
+        <source>Double-click your PS5 on the main screen to start playing. Tip: the quality profiles are in Settings &gt; Stream, and the stream menu opens with L1 + R1 + L3 + R3.</source>
+        <translation>Oynamaya başlamak için ana ekranda PS5'inize çift tıklayın. İpucu: kalite profilleri Ayarlar &gt; Yayın bölümünde; yayın menüsü L1 + R1 + L3 + R3 ile açılır.</translation>
+    </message>
+    <message>
+        <source>Start playing</source>
+        <translation>Oynamaya başla</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Geri</translation>
+    </message>
+    <message>
+        <source>Finish</source>
+        <translation>Bitir</translation>
+    </message>
+    <message>
+        <source>Do it later</source>
+        <translation>Sonra yap</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>İleri</translation>
+    </message>
+    <message>
+        <source>First-time setup</source>
+        <translation>İlk kurulum</translation>
     </message>
 </context>
 <context>

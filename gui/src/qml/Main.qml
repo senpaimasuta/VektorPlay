@@ -1,3 +1,4 @@
+import QtCore
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
@@ -15,6 +16,86 @@ Item {
     Material.accent: "#2FD8FF"
     Material.primary: "#151A33"
     Material.background: "#0B0E1A"
+
+    // VektorPlay: update notification (GitHub releases)
+    readonly property string releasesApi: "https://api.github.com/repos/senpaimasuta/VektorPlay/releases/latest"
+    property var updateInfo: null   // { version, url, notesUrl, notes }
+    property bool updateChecking: false
+    property string updateStatus: ""
+
+    Settings {
+        id: updateStore
+        category: "updates"
+        property bool checkOnStart: true
+        property string dismissedVersion: ""
+    }
+    property alias updateCheckOnStart: updateStore.checkOnStart
+
+    function versionParts(v) {
+        return String(v).replace(/^[vV]/, "").split(/[.\-+]/).map(x => parseInt(x, 10) || 0);
+    }
+
+    function isNewerVersion(remote, local) {
+        const a = versionParts(remote), b = versionParts(local);
+        for (let i = 0; i < Math.max(a.length, b.length, 3); i++) {
+            const x = a[i] || 0, y = b[i] || 0;
+            if (x !== y)
+                return x > y;
+        }
+        return false;
+    }
+
+    function checkForUpdates(manual) {
+        if (updateChecking)
+            return;
+        updateChecking = true;
+        updateStatus = "";
+        const xhr = new XMLHttpRequest();
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== XMLHttpRequest.DONE)
+                return;
+            updateChecking = false;
+            if (xhr.status !== 200) {
+                updateStatus = qsTr("Could not check for updates (HTTP %1).").arg(xhr.status);
+                return;
+            }
+            let rel;
+            try { rel = JSON.parse(xhr.responseText); } catch (e) { updateStatus = qsTr("Could not check for updates."); return; }
+            const version = String(rel.tag_name || "").replace(/^[vV]/, "");
+            if (!version || rel.draft || rel.prerelease || !isNewerVersion(version, Qt.application.version)) {
+                updateInfo = null;
+                updateStatus = qsTr("You have the latest version (%1).").arg(Qt.application.version);
+                return;
+            }
+            if (!manual && updateStore.dismissedVersion === version)
+                return;
+            let url = rel.html_url;
+            const assets = rel.assets || [];
+            for (let i = 0; i < assets.length; i++) {
+                if (/setup.*\.exe$/i.test(assets[i].name) || /\.exe$/i.test(assets[i].name)) {
+                    url = assets[i].browser_download_url;
+                    break;
+                }
+            }
+            updateInfo = { version: version, url: url, notesUrl: rel.html_url, notes: rel.body || "" };
+            updateStatus = qsTr("Version %1 is available.").arg(version);
+        };
+        xhr.open("GET", releasesApi);
+        xhr.setRequestHeader("Accept", "application/vnd.github+json");
+        xhr.send();
+    }
+
+    function dismissUpdate() {
+        if (updateInfo)
+            updateStore.dismissedVersion = updateInfo.version;
+        updateInfo = null;
+    }
+
+    Timer {
+        interval: 4000
+        running: updateStore.checkOnStart
+        onTriggered: root.checkForUpdates(false)
+    }
 
     function controllerButton(name) {
         let type = "deck";
@@ -195,6 +276,17 @@ Item {
     // VektorPlay: capture card (HDMI) mirroring
     function showCaptureCardView() {
         stack.push(captureCardViewComponent);
+    }
+
+    // VektorPlay: first-run setup wizard
+    function showSetupWizard() {
+        stack.push(setupWizardComponent);
+    }
+
+    function closeSetupWizard() {
+        Chiaki.settings.remotePlayAsk = false;
+        if (stack.depth > 1)
+            stack.pop();
     }
 
     function closeCaptureCardView() {
@@ -607,6 +699,11 @@ Item {
     Component {
         id: captureCardViewComponent
         CaptureCardView { }
+    }
+
+    Component {
+        id: setupWizardComponent
+        SetupWizardView { }
     }
 
     Component {
