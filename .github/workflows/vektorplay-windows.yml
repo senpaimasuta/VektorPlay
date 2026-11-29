@@ -135,6 +135,51 @@ jobs:
           Set-Content -Path "$deps\lib\pkgconfig\shaderc_shared.pc" -Value $pc -Encoding ascii
           Get-Content "$deps\lib\pkgconfig\shaderc.pc"
 
+      # In-game translator engines. Built once and cached (they only change when the versions below change).
+      - name: Restore translator engines
+        id: trdeps-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ github.workspace }}\trdeps
+          key: trdeps-win64-spm0.2.3-ct2v4.9.1-whisperv1.9.6-v1
+
+      - name: Build translator engines (SentencePiece, CTranslate2, whisper.cpp)
+        if: steps.trdeps-cache.outputs.cache-hit != 'true'
+        env:
+          CC: cl.exe
+          CXX: cl.exe
+        run: |
+          $prefix = "${{ github.workspace }}\trdeps"
+          function Check { if ($LASTEXITCODE -ne 0) { throw "command failed with exit code $LASTEXITCODE" } }
+
+          git clone --depth 1 --branch v0.2.3 https://github.com/google/sentencepiece.git; Check
+          cmake -S sentencepiece -B spm-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSPM_ENABLE_SHARED=OFF -DSPM_ENABLE_TCMALLOC=OFF -DCMAKE_INSTALL_PREFIX="$prefix"; Check
+          cmake --build spm-build; Check
+          cmake --install spm-build; Check
+
+          git clone --depth 1 --branch v4.9.1 --recurse-submodules --shallow-submodules https://github.com/OpenNMT/CTranslate2.git; Check
+          cmake -S CTranslate2 -B ct2-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DWITH_MKL=OFF -DWITH_RUY=ON -DOPENMP_RUNTIME=NONE -DBUILD_CLI=OFF -DCMAKE_INSTALL_PREFIX="$prefix"; Check
+          cmake --build ct2-build; Check
+          cmake --install ct2-build; Check
+
+          $env:PATH = "${{ env.VULKAN_SDK }}Bin;$env:PATH"
+          git clone --depth 1 --branch v1.9.6 https://github.com/ggml-org/whisper.cpp.git; Check
+          cmake -S whisper.cpp -B whisper-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON `
+            -DGGML_VULKAN=ON -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON -DGGML_NATIVE=OFF `
+            -DWHISPER_BUILD_EXAMPLES=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF -DCMAKE_INSTALL_PREFIX="$prefix"; Check
+          cmake --build whisper-build; Check
+          cmake --install whisper-build; Check
+          # dynamically loaded ggml backends (CPU variants, Vulkan) live next to the exe
+          Get-ChildItem whisper-build -Recurse -Filter "ggml*.dll" | Copy-Item -Destination "$prefix\bin" -Force
+          Get-ChildItem "$prefix\bin" | Format-Table Name, Length
+
+      - name: Save translator engines
+        if: steps.trdeps-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}\trdeps
+          key: trdeps-win64-spm0.2.3-ct2v4.9.1-whisperv1.9.6-v1
+
       - name: Make build directory
         run: |
           mkdir build
@@ -197,7 +242,7 @@ jobs:
           -DCHIAKI_GUI_ENABLE_SDL_GAMECONTROLLER=ON `
           -DCHIAKI_ENABLE_STEAMDECK_NATIVE=OFF `
           -DPYTHON_EXECUTABLE="${{ env.pythonLocation }}\python.exe" `
-          -DCMAKE_PREFIX_PATH="${{ github.workspace }}\${{ env.dep_folder }};${{ env.VULKAN_SDK }}"
+          -DCMAKE_PREFIX_PATH="${{ github.workspace }}\${{ env.dep_folder }};${{ env.VULKAN_SDK }};${{ github.workspace }}\trdeps"
 
       - name: Build VektorPlay
         run: |
@@ -221,6 +266,8 @@ jobs:
           cp "${{ github.workspace }}\${{ env.dep_folder }}\bin\libplacebo-*.dll" VektorPlay-Win
           cp "${{ github.workspace }}\${{ env.dep_folder }}\bin\shaderc_shared.dll" VektorPlay-Win
           cp "${{ github.workspace }}\${{ env.dep_folder }}\bin\spirv-cross-c-shared.dll" VektorPlay-Win
+          # in-game translator engines (CTranslate2, whisper.cpp + ggml backends)
+          Get-ChildItem "${{ github.workspace }}\trdeps\bin\*.dll" | Copy-Item -Destination VektorPlay-Win -Force
           windeployqt.exe --translations tr,en --qmldir=gui\src\qml --release VektorPlay-Win\VektorPlay.exe
           cp LICENSES\AGPL-3.0-only-OpenSSL.txt VektorPlay-Win\LICENSE.txt
 

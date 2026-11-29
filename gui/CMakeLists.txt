@@ -7,7 +7,7 @@ if(APPLE)
 	enable_language(OBJCXX)
 endif()
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Concurrent Svg Qml Quick Widgets Multimedia ShaderTools)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Concurrent Svg Qml Quick Widgets Multimedia ShaderTools Network)
 if(Qt6_VERSION VERSION_GREATER_EQUAL "6.10.0")
 	find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
 endif()
@@ -58,6 +58,14 @@ set(SOURCE_FILES
 	src/audiopassthrough.cpp
 	include/clipextractor.h
 	src/clipextractor.cpp
+	include/gametranslator.h
+	src/gametranslator.cpp
+	include/vp_ocr.h
+	src/vp_ocr.cpp
+	include/vp_mt.h
+	src/vp_mt.cpp
+	include/vp_speech.h
+	src/vp_speech.cpp
 	)
 set(RESOURCE_FILES "")
 
@@ -118,7 +126,47 @@ if(CHIAKI_ENABLE_CLI)
 	target_link_libraries(chiaki chiaki-cli-lib)
 endif()
 
-target_link_libraries(chiaki Qt::Core Qt::Gui Qt::GuiPrivate Qt::Concurrent Qt::Svg Qt::Qml Qt::Quick Qt::Widgets Qt::Multimedia) # Multimedia: capture card view
+target_link_libraries(chiaki Qt::Core Qt::Gui Qt::GuiPrivate Qt::Concurrent Qt::Svg Qt::Qml Qt::Quick Qt::Widgets Qt::Multimedia Qt::Network) # Multimedia: capture card view
+
+# VektorPlay: in-game translator engines. Each one is optional; the feature degrades gracefully.
+#  - offline text translation: CTranslate2 + SentencePiece
+#  - speech recognition: whisper.cpp (ggml)
+#  - OCR: Windows.Media.Ocr (Windows), Tesseract (other platforms)
+find_package(ctranslate2 CONFIG QUIET)
+find_path(SENTENCEPIECE_INCLUDE_DIR sentencepiece_processor.h)
+find_library(SENTENCEPIECE_LIBRARY NAMES sentencepiece)
+if(ctranslate2_FOUND AND SENTENCEPIECE_INCLUDE_DIR AND SENTENCEPIECE_LIBRARY)
+	message(STATUS "VektorPlay translator: offline translation (CTranslate2) enabled")
+	target_include_directories(chiaki PRIVATE ${SENTENCEPIECE_INCLUDE_DIR})
+	target_link_libraries(chiaki CTranslate2::ctranslate2 ${SENTENCEPIECE_LIBRARY})
+	target_compile_definitions(chiaki PRIVATE VP_HAVE_CT2)
+else()
+	message(STATUS "VektorPlay translator: offline translation disabled (CTranslate2/SentencePiece not found)")
+endif()
+find_package(whisper CONFIG QUIET)
+if(whisper_FOUND)
+	message(STATUS "VektorPlay translator: speech recognition (whisper.cpp) enabled")
+	target_link_libraries(chiaki whisper)
+	target_compile_definitions(chiaki PRIVATE VP_HAVE_WHISPER)
+else()
+	message(STATUS "VektorPlay translator: speech recognition disabled (whisper.cpp not found)")
+endif()
+if(WIN32)
+	target_link_libraries(chiaki windowsapp)
+	if(MSVC OR CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+		set_source_files_properties(src/vp_ocr.cpp PROPERTIES COMPILE_OPTIONS "/bigobj;/EHsc;/std:c++20")
+	endif()
+else()
+	find_package(PkgConfig QUIET)
+	if(PkgConfig_FOUND)
+		pkg_check_modules(TESSERACT IMPORTED_TARGET tesseract)
+	endif()
+	if(TESSERACT_FOUND)
+		message(STATUS "VektorPlay translator: OCR (Tesseract) enabled")
+		target_link_libraries(chiaki PkgConfig::TESSERACT)
+		target_compile_definitions(chiaki PRIVATE VP_HAVE_TESSERACT)
+	endif()
+endif()
 if (${Qt6DBus_FOUND} AND NOT WIN32)
 	target_link_libraries(chiaki Qt::DBus)
 if (NOT APPLE)

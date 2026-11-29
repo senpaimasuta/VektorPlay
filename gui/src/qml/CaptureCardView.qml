@@ -36,6 +36,7 @@ Rectangle {
         property int replaySeconds: 60
         property int recCodec: 0      // 0 H.264, 1 HEVC, 2 AV1
         property int recBitrateMbps: 40
+        property bool translateOn: false
     }
 
     MediaDevices { id: devices }
@@ -456,6 +457,23 @@ Rectangle {
         hideTimer.restart();
     }
 
+    // ---------- live AI translation ----------
+    function toggleTranslate() {
+        store.translateOn = !store.translateOn;
+        if (!store.translateOn) {
+            showStatus(qsTr("Live translation off"));
+            return;
+        }
+        const needsText = translator.textEnabled && translator.engine === 0 && !translator.textModelReady;
+        const needsSpeech = translator.speechEnabled && !translator.speechModelReady;
+        if (needsText || needsSpeech) {
+            showStatus(qsTr("Live translation on. Download the AI models in Settings (Tab) > Translation first."));
+            panelOpen = true;
+        } else {
+            showStatus(qsTr("Live translation on"));
+        }
+    }
+
     Component.onCompleted: { forceActiveFocus(); poke(); }
     StackView.onActivated: forceActiveFocus()
 
@@ -483,6 +501,8 @@ Rectangle {
             saveReplay(); event.accepted = true; break;
         case Qt.Key_P:
             toggleMini(); event.accepted = true; break;
+        case Qt.Key_T:
+            toggleTranslate(); event.accepted = true; break;
         }
     }
 
@@ -601,6 +621,14 @@ Rectangle {
         onErrorStringChanged: if (errorString !== "") view.showStatus(errorString)
     }
 
+    GameTranslator {
+        id: translator
+        videoSink: videoOutput.videoSink
+        audioSource: monitor
+        enabled: store.translateOn && camera.active
+        onErrorStringChanged: if (errorString !== "") view.showStatus(errorString)
+    }
+
     VideoOutput {
         id: videoOutput
         anchors.fill: parent
@@ -628,6 +656,74 @@ Rectangle {
         onPositionChanged: view.poke()
         onClicked: { view.poke(); view.panelOpen = false; view.forceActiveFocus(); }
         onDoubleClicked: view.toggleFullscreen()
+    }
+
+    // ---------- translation overlay (placed over the original text) ----------
+    Item {
+        id: translationOverlay
+        x: videoOutput.contentRect.x
+        y: videoOutput.contentRect.y
+        width: videoOutput.contentRect.width
+        height: videoOutput.contentRect.height
+        visible: translator.enabled && translator.textEnabled
+
+        Repeater {
+            model: translator.blocks
+            delegate: Rectangle {
+                required property var modelData
+                readonly property real lineH: Math.max(12, modelData.lh * translationOverlay.height)
+                x: modelData.x * translationOverlay.width - 6
+                y: modelData.y * translationOverlay.height - 4
+                width: Math.max(modelData.w * translationOverlay.width + 12, 90)
+                height: Math.max(modelData.h * translationOverlay.height + 8, lineH + 8)
+                radius: 6
+                color: "#FA0C1024"
+                border.color: "#662FD8FF"
+                opacity: 0
+                Component.onCompleted: opacity = 1
+                Behavior on opacity { NumberAnimation { duration: 160 } }
+                Text {
+                    anchors { fill: parent; leftMargin: 6; rightMargin: 6; topMargin: 2; bottomMargin: 2 }
+                    text: modelData.text
+                    color: "white"
+                    wrapMode: Text.WordWrap
+                    fontSizeMode: Text.Fit
+                    minimumPixelSize: 10
+                    font.pixelSize: Math.min(48, parent.lineH * 0.95)
+                    verticalAlignment: Text.AlignVCenter
+                }
+            }
+        }
+    }
+
+    // ---------- translated speech subtitles ----------
+    Rectangle {
+        id: subtitleBar
+        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: view.uiVisible ? 118 : 46 }
+        Behavior on anchors.bottomMargin { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+        visible: translator.enabled && translator.speechEnabled && (translator.subtitle !== "" || translator.listening)
+        width: Math.min(subtitleText.implicitWidth + 56, parent.width * 0.86)
+        height: subtitleText.implicitHeight + 26
+        radius: 16
+        color: "#D9000000"
+        Rectangle {
+            visible: translator.listening
+            anchors { left: parent.left; leftMargin: 18; verticalCenter: parent.verticalCenter }
+            width: 10; height: 10; radius: 5
+            color: view.accent
+            SequentialAnimation on opacity { running: translator.listening; loops: Animation.Infinite; NumberAnimation { to: 0.2; duration: 450 } NumberAnimation { to: 1; duration: 450 } }
+        }
+        Label {
+            id: subtitleText
+            anchors.centerIn: parent
+            width: Math.min(implicitWidth, subtitleBar.parent.width * 0.86 - 56)
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            font.pixelSize: Math.max(20, Math.min(34, view.height / 34))
+            color: "white"
+            text: translator.subtitle !== "" ? translator.subtitle : qsTr("Listening...")
+            opacity: translator.subtitle !== "" ? 1 : 0.6
+        }
     }
 
     // ---------- empty state ----------
@@ -696,6 +792,8 @@ Rectangle {
             Label { text: view.modeLabel(view.currentFormat) + "  ·  " + view.pixelFormatName(view.currentFormat); font.pixelSize: 14; opacity: 0.85 }
             Label { text: "·"; opacity: 0.5 }
             Label { text: view.enhance.name; font.pixelSize: 14; color: view.accent }
+            Label { text: "·"; opacity: 0.5; visible: translator.enabled }
+            Label { visible: translator.enabled; text: qsTr("TRANSLATION"); font.pixelSize: 14; font.bold: true; color: view.accent }
             Label { text: "·"; opacity: 0.5; visible: view.replayActive }
             Label {
                 visible: view.replayActive
@@ -763,6 +861,7 @@ Rectangle {
                 enabled: view.recorderRunning && !clipper.busy
                 onClicked: view.saveReplay()
             }
+            BarButton { iconPath: "qrc:/icons/vp-translate.svg"; tip: qsTr("Live translation") + " (T)"; active: store.translateOn; visible: view.currentDevice !== null; onClicked: view.toggleTranslate() }
             BarButton { iconPath: "qrc:/icons/vp-sparkle.svg"; tip: qsTr("Picture: %1").arg(view.enhance.name) + " (E)"; active: store.enhanceMode > 0; visible: view.currentDevice !== null; onClicked: view.cycleEnhance() }
             BarButton { iconPath: "qrc:/icons/vp-tune.svg"; tip: qsTr("Settings") + " (Tab)"; active: view.panelOpen; visible: view.currentDevice !== null && !view.mini; onClicked: view.panelOpen = !view.panelOpen }
             BarButton { iconPath: "qrc:/icons/vp-pip.svg"; tip: (view.mini ? qsTr("Normal window") : qsTr("Mini window (always on top)")) + " (P)"; active: view.mini; visible: view.currentDevice !== null; onClicked: view.toggleMini() }
@@ -999,6 +1098,171 @@ Rectangle {
                     onClicked: clipper.showInFolder(view.lastClip)
                 }
 
+                SectionTitle { text: qsTr("LIVE TRANSLATION (AI)") }
+                RowLayout {
+                    Layout.fillWidth: true
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Label { text: qsTr("Translate to Turkish"); font.pixelSize: 15 }
+                        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Reads the text on the screen and the spoken dialogue and shows them in Turkish. Shortcut: T"); font.pixelSize: 12; opacity: 0.6 }
+                    }
+                    Switch { checked: store.translateOn; focusPolicy: Qt.NoFocus; onToggled: view.toggleTranslate() }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Label { text: qsTr("Text on the screen"); font.pixelSize: 15; Layout.fillWidth: true }
+                    Switch { checked: translator.textEnabled; focusPolicy: Qt.NoFocus; onToggled: translator.textEnabled = checked }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Label { text: qsTr("Spoken dialogue (subtitles)"); font.pixelSize: 15; Layout.fillWidth: true }
+                    Switch { checked: translator.speechEnabled; enabled: translator.speechCompiled; focusPolicy: Qt.NoFocus; onToggled: translator.speechEnabled = checked }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Label { text: qsTr("Translator"); font.pixelSize: 15; Layout.fillWidth: true }
+                    ComboBox {
+                        Layout.preferredWidth: 250
+                        focusPolicy: Qt.NoFocus
+                        model: [qsTr("Offline (free)"), qsTr("Claude (API key)"), qsTr("OpenAI or compatible (API key)")]
+                        currentIndex: translator.engine
+                        onActivated: (i) => translator.engine = i
+                    }
+                }
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 12
+                    opacity: 0.6
+                    text: translator.engine === 0
+                          ? qsTr("Runs on this PC, no internet needed after the download. Good for menus and descriptions; wording can be literal.")
+                          : qsTr("Understands context and game terms and gives natural Turkish. Needs internet; the AI service charges a small amount per use.")
+                }
+
+                // offline model / speech model downloads
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 4
+                    implicitHeight: modelCol.implicitHeight + 24
+                    radius: 14
+                    color: "#14FFFFFF"
+                    ColumnLayout {
+                        id: modelCol
+                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                        spacing: 6
+                        Label {
+                            visible: translator.engine === 0
+                            text: (translator.textModelReady ? "✓  " : "•  ") + qsTr("Translation model (about 240 MB)")
+                            color: translator.textModelReady ? "#30D158" : "white"
+                            font.pixelSize: 14
+                        }
+                        Label {
+                            text: (translator.speechModelReady ? "✓  " : "•  ") + qsTr("Speech model (about 190 MB)")
+                                  + (translator.speechModelReady && translator.speechDevice !== "" ? "  ·  " + translator.speechDevice : "")
+                            color: translator.speechModelReady ? "#30D158" : "white"
+                            font.pixelSize: 14
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                        }
+                        ProgressBar {
+                            Layout.fillWidth: true
+                            visible: translator.downloading
+                            value: translator.downloadProgress
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            visible: translator.downloadText !== ""
+                            wrapMode: Text.Wrap
+                            font.pixelSize: 12
+                            opacity: 0.7
+                            text: translator.downloadText + (translator.downloading ? "  " + Math.round(translator.downloadProgress * 100) + "%" : "")
+                        }
+                        RowLayout {
+                            spacing: 8
+                            Button {
+                                visible: !translator.downloading && ((translator.engine === 0 && !translator.textModelReady) || !translator.speechModelReady)
+                                text: qsTr("Download models")
+                                highlighted: true
+                                focusPolicy: Qt.NoFocus
+                                Material.roundedScale: Material.FullScale
+                                onClicked: translator.downloadModels(translator.engine === 0, true)
+                            }
+                            Button {
+                                visible: translator.downloading
+                                text: qsTr("Cancel")
+                                flat: true
+                                focusPolicy: Qt.NoFocus
+                                onClicked: translator.cancelDownload()
+                            }
+                        }
+                    }
+                }
+
+                // API settings
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    visible: translator.engine !== 0
+                    spacing: 6
+                    TextField {
+                        Layout.fillWidth: true
+                        placeholderText: translator.engine === 1 ? qsTr("Claude API key (sk-ant-...)") : qsTr("API key")
+                        echoMode: TextInput.Password
+                        text: translator.apiKey
+                        onEditingFinished: translator.apiKey = text
+                    }
+                    TextField {
+                        Layout.fillWidth: true
+                        placeholderText: qsTr("Model (default: %1)").arg(translator.engine === 1 ? "claude-haiku-5-5" : "gpt-4.1-mini")
+                        text: translator.apiModel
+                        onEditingFinished: translator.apiModel = text
+                    }
+                    TextField {
+                        Layout.fillWidth: true
+                        visible: translator.engine === 2
+                        placeholderText: qsTr("Server address (default: https://api.openai.com/v1)")
+                        text: translator.apiBaseUrl
+                        onEditingFinished: translator.apiBaseUrl = text
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        font.pixelSize: 12
+                        opacity: 0.6
+                        text: qsTr("The key is stored only on this PC. Speech is still recognised on this PC; only the text is sent for translation.")
+                    }
+                }
+                TextField {
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("Game name (optional, e.g. Gran Turismo 7)")
+                    text: translator.gameName
+                    onEditingFinished: translator.gameName = text
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 12
+                    opacity: 0.6
+                    text: qsTr("Text recognition: %1").arg(translator.ocrAvailable ? translator.ocrInfo : qsTr("not available"))
+                          + (translator.lastLatencyMs > 0 ? "  ·  " + qsTr("last translation %1 ms").arg(translator.lastLatencyMs) : "")
+                }
+                Button {
+                    visible: Qt.platform.os === "windows" && !translator.ocrEnglish
+                    flat: true
+                    text: qsTr("Install English text recognition (Windows)")
+                    focusPolicy: Qt.NoFocus
+                    onClicked: translator.installEnglishOcr()
+                }
+                Label {
+                    Layout.fillWidth: true
+                    visible: translator.errorString !== "" || translator.status !== ""
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 12
+                    color: translator.errorString !== "" ? "#FF9F0A" : "white"
+                    text: translator.errorString !== "" ? translator.errorString : translator.status
+                }
+
                 SectionTitle { text: qsTr("SHORTCUTS") }
                 Label {
                     Layout.fillWidth: true
@@ -1006,7 +1270,7 @@ Rectangle {
                     font.pixelSize: 13
                     opacity: 0.6
                     lineHeight: 1.3
-                    text: qsTr("F11 fullscreen · S screenshot · R record · F9 save replay · E picture mode · P mini window · Tab settings · H hide · Esc back")
+                    text: qsTr("F11 fullscreen · S screenshot · R record · F9 save replay · T translate · E picture mode · P mini window · Tab settings · H hide · Esc back")
                 }
             }
         }

@@ -53,6 +53,8 @@ signals:
     void volumeChanged();
     void delayMsChanged();
     void statsChanged();
+    // raw capture card audio (used by the in-game translator for speech recognition)
+    void audioCaptured(const QByteArray &data, const QAudioFormat &format);
 
 private:
     void restart();

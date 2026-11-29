@@ -167,6 +167,8 @@ void AudioPassthrough::onInput()
     const QByteArray data = in_io->readAll();
     dbg_in += data.size();
     fifo.append(data);
+    if (!data.isEmpty())
+        emit audioCaptured(data, format);
     pump();
 }
 
