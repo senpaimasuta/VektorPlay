@@ -7,7 +7,7 @@ if(APPLE)
 	enable_language(OBJCXX)
 endif()
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Concurrent Svg Qml Quick Widgets Multimedia)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Concurrent Svg Qml Quick Widgets Multimedia ShaderTools)
 if(Qt6_VERSION VERSION_GREATER_EQUAL "6.10.0")
 	find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
 endif()
@@ -93,6 +93,11 @@ add_executable(chiaki WIN32
 		${SOURCE_FILES}
 )
 target_include_directories(chiaki PRIVATE include)
+# VektorPlay: GPU shaders (capture card picture enhancement) -> :/shaders/*.qsb
+qt_add_shaders(chiaki "vektorplay_shaders"
+	PREFIX "/"
+	FILES shaders/capture_enhance.frag)
+
 if(WIN32)
 	# Windows'ta exe dosyasi marka adini tasir (orn. VektorPlay.exe)
 	set_target_properties(chiaki PROPERTIES OUTPUT_NAME "${APP_BRAND_NAME}")

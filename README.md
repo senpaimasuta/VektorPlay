@@ -13,7 +13,7 @@ VektorPlay, açık kaynak [chiaki-ng](https://github.com/streetpea/chiaki-ng) pr
   - **Maksimum Kalite:** 1080p 60 fps, HEVC, evde 50 Mbps / uzaktan 20 Mbps, FSR / FSRCNNX ile ekran çözünürlüğüne büyütme
   - **Dengeli** (varsayılan): 1080p 60 fps, HEVC, evde 30 Mbps / uzaktan 15 Mbps, yüksek kaliteli görüntüleme
   - **Düşük Gecikme:** rekabetçi oyunlar ve zayıf ağlar için en hızlı görüntüleme
-- **Capture card ile yansıtma** (ana ekranda "Capture Card"): PS5'i HDMI ile bir capture card'a (Elgato, AVerMedia, USB HDMI kartları vb.) bağlayıp görüntüyü ağ olmadan, çok düşük gecikmeyle ve kartın desteklediği en yüksek kalitede (4K60, 1440p120, 1080p60 ...) izleyin. Ses aktarımı, ekran görüntüsü (S), MP4 kayıt (R) ve tam ekran (F11) desteklenir.
+- **Capture card ile yansıtma** (ana ekranda "Capture Card"): PS5'i HDMI ile bir capture card'a (Elgato, AVerMedia, USB HDMI kartları vb.) bağlayıp görüntüyü ağ olmadan, çok düşük gecikmeyle ve kartın desteklediği en yüksek kalitede (4K60, 1440p120, 1080p60 ...) izleyin. Kalite **Otomatik** modda ekranına göre seçilir (ör. 1920×1080 ekranda 1080p, kartın en yüksek kare hızıyla, ölçeklemesiz). **GPU görüntü iyileştirme** (Doğal / Keskin / Ultra Keskin / Canlı) ekran kartında uyarlanabilir keskinleştirme ve renk ayarı yapar. Ses aktarımı, ekran görüntüsü (S), MP4 kayıt (R), görüntü modu (E) ve tam ekran (F11) desteklenir.
 - **Kutudan çıktığı gibi yüksek kalite:** varsayılanlar 1080p, HEVC ve yüksek bit hızı
 - **HDR** (H265 HDR kodeği, Vulkan görüntüleyici ile)
 - **Türkçe arayüz:** Windows dili Türkçe ise otomatik açılır

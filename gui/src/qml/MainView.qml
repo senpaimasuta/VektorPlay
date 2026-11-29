@@ -76,6 +76,13 @@ Pane {
             right: parent.right
         }
         height: 80
+        background: Rectangle {
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: "#171C3A" }
+                GradientStop { position: 1.0; color: "#10142A" }
+            }
+            Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 1; color: "#1FFFFFFF" }
+        }
 
         RowLayout {
             anchors {
@@ -201,6 +208,8 @@ Pane {
             bottomMargin: 50
         }
         clip: true
+        spacing: 4
+        topMargin: 16
         model: Chiaki.hosts
         onCountChanged: {
             if(!hostsView.currentItem)
@@ -223,9 +232,21 @@ Pane {
             visible: modelData.display
             id: delegate
             width: parent ? parent.width : 0
-            height: modelData.display ? 180 : 0
+            height: modelData.display ? 176 : 0
             highlighted: ListView.isCurrentItem
             onClicked: connectToHost()
+
+            // VektorPlay: card style
+            background: Item {
+                Rectangle {
+                    anchors { fill: parent; leftMargin: 24; rightMargin: 24; topMargin: 6; bottomMargin: 6 }
+                    radius: 22
+                    color: delegate.highlighted ? "#1D2348" : (delegate.hovered ? "#181D3B" : "#131731")
+                    border.width: delegate.highlighted ? 2 : 1
+                    border.color: delegate.highlighted ? Material.accent : "#1AFFFFFF"
+                    Behavior on color { ColorAnimation { duration: 150 } }
+                }
+            }
 
             function connectToHost() {
                 if(modelData.discovered)
@@ -255,12 +276,12 @@ Pane {
             RowLayout {
                 anchors {
                     fill: parent
-                    leftMargin: 30
-                    rightMargin: 10
-                    topMargin: 10
-                    bottomMargin: 10
+                    leftMargin: 56
+                    rightMargin: 40
+                    topMargin: 18
+                    bottomMargin: 18
                 }
-                spacing: 50
+                spacing: 40
 
                 Image {
                     Layout.fillHeight: true
@@ -270,12 +291,41 @@ Pane {
                     sourceSize: Qt.size(width, height)
                 }
 
-                Label {
+                ColumnLayout {
                     Layout.alignment: Qt.AlignLeft | Qt.AlignVCenter
+                    spacing: 6
+
+                    RowLayout {
+                        spacing: 12
+                        Label {
+                            text: modelData.name ? modelData.name : (modelData.ps5 ? "PS5" : "PS4")
+                            font.pixelSize: 26
+                            font.weight: Font.DemiBold
+                        }
+                        Rectangle {
+                            visible: !modelData.duid
+                            radius: height / 2
+                            height: 26
+                            width: stateLabel.implicitWidth + 22
+                            color: modelData.state == "ready" ? "#2630D158" : (modelData.state == "standby" ? "#26FF9F0A" : "#1AFFFFFF")
+                            border.color: modelData.state == "ready" ? "#8030D158" : (modelData.state == "standby" ? "#80FF9F0A" : "#33FFFFFF")
+                            Label {
+                                id: stateLabel
+                                anchors.centerIn: parent
+                                font.pixelSize: 13
+                                font.bold: true
+                                color: modelData.state == "ready" ? "#30D158" : (modelData.state == "standby" ? "#FF9F0A" : "#C0FFFFFF")
+                                text: modelData.state == "ready" ? qsTr("Ready") : (modelData.state == "standby" ? qsTr("Standby") : (modelData.registered ? qsTr("Registered") : qsTr("Not registered")))
+                            }
+                        }
+                    }
+
+                Label {
+                    opacity: 0.65
+                    font.pixelSize: 15
+                    lineHeight: 1.15
                     text: {
                         let t = "";
-                        if (modelData.name)
-                            t += modelData.name + "\n";
                         if (modelData.address)
                             t += qsTr("Address: %1").arg(Chiaki.settings.streamerMode ? "hidden" : modelData.address);
                         if (modelData.mac)
@@ -303,18 +353,18 @@ Pane {
                         return t;
                     }
                 }
+                }
 
                 Label {
                     Layout.alignment: Qt.AlignLeft | Qt.AlignVCenter
+                    opacity: 0.8
+                    font.pixelSize: 15
                     text: {
                         let t = "";
-                        if(modelData.duid)
-                            return t;
-                        t += qsTr("State: %1").arg(modelData.state);
-                        if(!modelData.discovered)
+                        if(modelData.duid || !modelData.discovered)
                             return t;
                         if (modelData.app)
-                            t += "\n" + qsTr("App: %1").arg(modelData.app);
+                            t += qsTr("App: %1").arg(modelData.app);
                         if (modelData.titleId)
                             t += "\n" + qsTr("Title ID: %1").arg(modelData.titleId);
                         return t;

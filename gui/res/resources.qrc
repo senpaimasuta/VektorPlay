@@ -2,6 +2,15 @@
   <qresource prefix="/icons">
     <file>settings-20px.svg</file>
     <file>capture-card.svg</file>
+    <file>vp-back.svg</file>
+    <file>vp-camera.svg</file>
+    <file>vp-record.svg</file>
+    <file>vp-stop.svg</file>
+    <file>vp-fullscreen.svg</file>
+    <file>vp-fullscreen-exit.svg</file>
+    <file>vp-sparkle.svg</file>
+    <file>vp-tune.svg</file>
+    <file>vp-volume.svg</file>
     <file>add-24px.svg</file>
     <file>discover-24px.svg</file>
     <file>discover-off-24px.svg</file>

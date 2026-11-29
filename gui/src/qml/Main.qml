@@ -13,7 +13,8 @@ Item {
     property bool useSeparateStreamSettingsWindows: false
     Material.theme: Material.Dark
     Material.accent: "#2FD8FF"
-    Material.primary: "#3B2BD9"
+    Material.primary: "#151A33"
+    Material.background: "#0B0E1A"
 
     function controllerButton(name) {
         let type = "deck";

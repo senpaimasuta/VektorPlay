@@ -1,45 +1,74 @@
 // VektorPlay: show a capture card (HDMI -> USB/PCIe, e.g. Elgato, AVerMedia, generic UVC)
-// fed by the console's HDMI output. Lowest possible latency, up to the card's native
-// resolution / frame rate (4K60, 1440p120, 1080p60 ...), with audio monitoring,
-// screenshots and recording.
+// fed by the console's HDMI output. Lowest possible latency, best mode for the user's
+// screen, GPU picture enhancement, audio monitoring, screenshots and recording.
 import QtCore
 import QtQuick
+import QtQuick.Window
 import QtQuick.Layouts
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtMultimedia
 import org.streetpea.chiaking
 
-import "controls" as C
-
 Rectangle {
     id: view
     color: "black"
     focus: true
+
+    readonly property color accent: "#2FD8FF"
+    readonly property color panelColor: "#E6111528"
+    readonly property color hairline: "#26FFFFFF"
+    readonly property int pixelFormatJpeg: 29 // QVideoFrameFormat::Format_Jpeg
 
     // ---------- persisted choices ----------
     Settings {
         id: store
         category: "captureCard"
         property string videoDeviceId: ""
-        property string formatKey: ""
+        property string formatKey: "auto"
         property string audioDeviceId: "__auto__"
         property real volume: 1.0
+        property int enhanceMode: 1
     }
 
     MediaDevices { id: devices }
 
+    // GPU picture modes: sharpness / saturation / contrast
+    readonly property var enhanceModes: [
+        { name: qsTr("Natural"),     hint: qsTr("Unprocessed picture from the card"),               sharp: 0.0, sat: 1.0,  con: 1.0 },
+        { name: qsTr("Sharp"),       hint: qsTr("Adaptive sharpening on the GPU (recommended)"),    sharp: 0.45, sat: 1.0, con: 1.0 },
+        { name: qsTr("Ultra Sharp"), hint: qsTr("Maximum detail, may look harsh in some games"),    sharp: 1.0, sat: 1.0,  con: 1.0 },
+        { name: qsTr("Vivid"),       hint: qsTr("Sharpening plus richer colors and contrast"),      sharp: 0.4, sat: 1.18, con: 1.06 }
+    ]
+    readonly property var enhance: enhanceModes[Math.max(0, Math.min(enhanceModes.length - 1, store.enhanceMode))]
+
     property var videoInputs: devices.videoInputs
     property var audioInputs: devices.audioInputs
     property var currentDevice: pickVideoDevice()
-    property var formats: sortedFormats(currentDevice)
-    property var currentFormat: pickFormat()
+    property var modes: buildModes(currentDevice)          // one entry per resolution (best fps, raw format preferred)
+    property var autoFormat: pickAutoFormat()
+    property var currentFormat: store.formatKey === "auto" ? autoFormat : (findMode(store.formatKey) || autoFormat)
     property var currentAudio: pickAudioDevice()
     property string statusText: ""
     property bool uiVisible: true
+    property bool panelOpen: false
     property bool recording: recorder.recorderState === MediaRecorder.RecordingState
+    property bool fullscreen: Chiaki.window.visibility === Window.FullScreen
+
+    // physical pixels of the screen the window is on
+    readonly property int screenW: Math.round(Screen.width * Screen.devicePixelRatio)
+    readonly property int screenH: Math.round(Screen.height * Screen.devicePixelRatio)
 
     function deviceId(d) { return d ? String(d.id) : ""; }
+
+    function indexOfDevice(list, dev) {
+        if (!dev || !list)
+            return -1;
+        for (let i = 0; i < list.length; i++)
+            if (deviceId(list[i]) === deviceId(dev))
+                return i;
+        return -1;
+    }
 
     function pickVideoDevice() {
         if (!videoInputs || videoInputs.length === 0)
@@ -48,56 +77,60 @@ Rectangle {
             if (deviceId(videoInputs[i]) === store.videoDeviceId)
                 return videoInputs[i];
         // Prefer something that looks like a capture card over a webcam.
-        const hints = /capture|hdmi|elgato|avermedia|live gamer|cam link|usb video|uvc|game ?capture|magewell|razer ripsaw|genki|ezcap|mirabox/i;
+        const hints = /capture|hdmi|elgato|avermedia|live gamer|cam link|usb video|uvc|game ?capture|magewell|ripsaw|genki|ezcap|mirabox/i;
         for (let i = 0; i < videoInputs.length; i++)
             if (hints.test(videoInputs[i].description))
                 return videoInputs[i];
         return videoInputs[0];
     }
 
-    function formatKey(f) {
-        return f ? (f.resolution.width + "x" + f.resolution.height + "@" + Math.round(f.maxFrameRate) + "#" + f.pixelFormat) : "";
-    }
+    function fps(f) { return Math.round(f.maxFrameRate); }
+    function modeKey(f) { return f ? (f.resolution.width + "x" + f.resolution.height + "@" + fps(f)) : ""; }
+    function modeLabel(f) { return f ? (f.resolution.width + " × " + f.resolution.height + "  ·  " + fps(f) + " fps") : ""; }
+    function isRaw(f) { return Number(f.pixelFormat) !== pixelFormatJpeg; }
 
-    function formatLabel(f) {
-        if (!f)
-            return "";
-        return f.resolution.width + "×" + f.resolution.height + "  @ " + Math.round(f.maxFrameRate) + " fps";
-    }
-
-    function sortedFormats(dev) {
+    // Collapse the driver's long list: one entry per resolution (>= 720p, >= 30 fps) with its
+    // highest frame rate; for equal modes prefer uncompressed (lower latency, no JPEG artifacts).
+    function buildModes(dev) {
         if (!dev)
             return [];
-        const list = [];
-        const seen = {};
+        const best = {};
         const all = dev.videoFormats;
         for (let i = 0; i < all.length; i++) {
-            const label = formatLabel(all[i]);
-            if (seen[label])
-                continue; // same mode in several pixel formats: keep the first (driver preferred)
-            seen[label] = true;
-            list.push(all[i]);
+            const f = all[i];
+            if (f.resolution.height < 720 || f.maxFrameRate < 29)
+                continue;
+            const res = f.resolution.width + "x" + f.resolution.height;
+            const cur = best[res];
+            if (!cur || fps(f) > fps(cur) || (fps(f) === fps(cur) && isRaw(f) && !isRaw(cur)))
+                best[res] = f;
         }
-        list.sort((a, b) => {
-            const pa = a.resolution.width * a.resolution.height, pb = b.resolution.width * b.resolution.height;
-            if (pa !== pb)
-                return pb - pa;
-            return b.maxFrameRate - a.maxFrameRate;
-        });
+        let list = Object.keys(best).map(k => best[k]);
+        if (list.length === 0 && all.length > 0)
+            list = [all[0]];
+        list.sort((a, b) => (b.resolution.width * b.resolution.height) - (a.resolution.width * a.resolution.height));
         return list;
     }
 
-    function pickFormat() {
-        if (formats.length === 0)
+    function findMode(key) {
+        for (let i = 0; i < modes.length; i++)
+            if (modeKey(modes[i]) === key)
+                return modes[i];
+        return null;
+    }
+
+    // Auto: the screen's own resolution at the highest frame rate (no scaling = sharpest),
+    // otherwise the biggest mode that fits the screen, otherwise the smallest available.
+    function pickAutoFormat() {
+        if (modes.length === 0)
             return null;
-        for (let i = 0; i < formats.length; i++)
-            if (formatKey(formats[i]) === store.formatKey)
-                return formats[i];
-        // Best mode with >= 59 fps, else the highest resolution.
-        for (let i = 0; i < formats.length; i++)
-            if (formats[i].maxFrameRate >= 59)
-                return formats[i];
-        return formats[0];
+        for (let i = 0; i < modes.length; i++)
+            if (modes[i].resolution.width === screenW && modes[i].resolution.height === screenH)
+                return modes[i];
+        for (let i = 0; i < modes.length; i++)
+            if (modes[i].resolution.width <= screenW && modes[i].resolution.height <= screenH)
+                return modes[i];
+        return modes[modes.length - 1];
     }
 
     function pickAudioDevice() {
@@ -106,8 +139,8 @@ Rectangle {
         for (let i = 0; i < audioInputs.length; i++)
             if (deviceId(audioInputs[i]) === store.audioDeviceId)
                 return audioInputs[i];
-        // Auto: the card's own audio interface (shares a word with the video device name).
-        // Never fall back to a microphone, that would echo the room into the speakers.
+        // Auto: the card's own audio interface. Never fall back to a microphone,
+        // that would echo the room into the speakers.
         const hints = /capture|hdmi|elgato|avermedia|live gamer|cam link|usb video|digital audio interface|game ?capture|magewell|genki|ezcap|mirabox/i;
         const words = currentDevice ? currentDevice.description.toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 3) : [];
         for (let i = 0; i < audioInputs.length; i++) {
@@ -126,22 +159,6 @@ Rectangle {
         statusTimer.restart();
     }
 
-    function indexOfDevice(list, dev) {
-        if (!dev || !list)
-            return -1;
-        for (let i = 0; i < list.length; i++)
-            if (deviceId(list[i]) === deviceId(dev))
-                return i;
-        return -1;
-    }
-
-    function indexOfFormat(f) {
-        for (let i = 0; i < formats.length; i++)
-            if (formatKey(formats[i]) === formatKey(f))
-                return i;
-        return -1;
-    }
-
     // Local file path (no file:// prefix) inside a standard folder such as Pictures or Videos.
     function localPath(location, fileName) {
         let p = decodeURIComponent(StandardPaths.writableLocation(location).toString().replace(/^file:\/\//, ""));
@@ -150,9 +167,7 @@ Rectangle {
         return p + "/" + fileName;
     }
 
-    function timestamp() {
-        return Qt.formatDateTime(new Date(), "yyyyMMdd_hhmmss");
-    }
+    function timestamp() { return Qt.formatDateTime(new Date(), "yyyyMMdd_hhmmss"); }
 
     function takeScreenshot() {
         if (!camera.active)
@@ -172,13 +187,22 @@ Rectangle {
     }
 
     function toggleFullscreen() {
-        if (Chiaki.window.visibility === Window.FullScreen)
+        if (fullscreen)
             Chiaki.window.showNormal();
         else
             Chiaki.window.showFullScreen();
     }
 
+    function cycleEnhance() {
+        store.enhanceMode = (store.enhanceMode + 1) % enhanceModes.length;
+        showStatus(qsTr("Picture: %1").arg(enhance.name));
+    }
+
     function close() {
+        if (panelOpen) {
+            panelOpen = false;
+            return;
+        }
         if (recording)
             recorder.stop();
         camera.active = false;
@@ -206,8 +230,12 @@ Rectangle {
             takeScreenshot(); event.accepted = true; break;
         case Qt.Key_R:
             toggleRecording(); event.accepted = true; break;
+        case Qt.Key_E:
+            cycleEnhance(); event.accepted = true; break;
         case Qt.Key_H:
             uiVisible = !uiVisible; event.accepted = true; break;
+        case Qt.Key_Tab:
+            panelOpen = !panelOpen; event.accepted = true; break;
         }
     }
 
@@ -251,12 +279,23 @@ Rectangle {
     Binding { target: camera; property: "cameraFormat"; value: view.currentFormat; when: view.currentFormat !== null }
 
     AudioInput { id: audioIn; device: view.currentAudio ? view.currentAudio : devices.defaultAudioInput; volume: 1.0 }
-    AudioOutput { id: audioOut; volume: volumeSlider.value; muted: volumeSlider.value <= 0.001 }
+    AudioOutput { id: audioOut; volume: store.volume; muted: store.volume <= 0.001 }
 
     VideoOutput {
         id: videoOutput
         anchors.fill: parent
         fillMode: VideoOutput.PreserveAspectFit
+
+        // GPU picture enhancement (sharpening / color) rendered at screen resolution
+        layer.enabled: view.enhance.sharp > 0 || view.enhance.sat !== 1.0 || view.enhance.con !== 1.0
+        layer.smooth: true
+        layer.effect: ShaderEffect {
+            property real sharpness: view.enhance.sharp
+            property real saturation: view.enhance.sat
+            property real contrast: view.enhance.con
+            property point texel: Qt.point(1.0 / Math.max(1, width), 1.0 / Math.max(1, height))
+            fragmentShader: "qrc:/shaders/capture_enhance.frag.qsb"
+        }
     }
 
     MouseArea {
@@ -265,172 +304,286 @@ Rectangle {
         acceptedButtons: Qt.LeftButton
         cursorShape: view.uiVisible ? Qt.ArrowCursor : Qt.BlankCursor
         onPositionChanged: view.poke()
-        onClicked: { view.poke(); view.forceActiveFocus(); }
+        onClicked: { view.poke(); view.panelOpen = false; view.forceActiveFocus(); }
         onDoubleClicked: view.toggleFullscreen()
     }
 
     // ---------- empty state ----------
     ColumnLayout {
         anchors.centerIn: parent
-        width: Math.min(parent.width - 80, 900)
-        spacing: 18
+        width: Math.min(parent.width - 80, 760)
+        spacing: 22
         visible: !view.currentDevice
 
+        Image {
+            Layout.alignment: Qt.AlignHCenter
+            source: "qrc:/icons/capture-card.svg"
+            sourceSize: Qt.size(110, 110)
+            opacity: 0.85
+        }
         Label {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
-            font.pixelSize: 34
-            font.bold: true
+            font.pixelSize: 32
+            font.weight: Font.DemiBold
             text: qsTr("No capture card found")
         }
         Label {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
-            opacity: 0.8
+            opacity: 0.7
+            font.pixelSize: 17
+            lineHeight: 1.2
             text: qsTr("Connect the PS5 HDMI output to your capture card's HDMI IN and the card to this PC (USB 3.0 or PCIe). It appears here automatically.")
                   + "\n\n" + qsTr("Tip: in PS5 Settings > System > HDMI, turn off \"Enable HDCP\", otherwise the card shows a black picture.")
         }
-        C.Button {
+        Button {
             Layout.alignment: Qt.AlignHCenter
             text: qsTr("Back")
+            highlighted: true
+            Material.roundedScale: Material.FullScale
+            leftPadding: 36; rightPadding: 36
             onClicked: view.close()
         }
     }
 
-    // ---------- toolbar ----------
+    // ---------- top-left live chip ----------
     Rectangle {
-        id: toolbar
-        anchors { left: parent.left; right: parent.right; top: parent.top }
-        height: bar.implicitHeight + 24
-        color: "#CC0B0F2E"
+        anchors { left: parent.left; top: parent.top; margins: 22 }
+        visible: camera.active
         opacity: view.uiVisible ? 1 : 0
-        visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: 200 } }
+        Behavior on opacity { NumberAnimation { duration: 250 } }
+        radius: height / 2
+        color: view.panelColor
+        border.color: view.hairline
+        height: 44
+        width: chipRow.implicitWidth + 32
+
+        RowLayout {
+            id: chipRow
+            anchors.centerIn: parent
+            spacing: 10
+            Rectangle {
+                width: 10; height: 10; radius: 5
+                color: view.recording ? "#FF453A" : "#30D158"
+                SequentialAnimation on opacity { running: view.recording; loops: Animation.Infinite; NumberAnimation { to: 0.25; duration: 600 } NumberAnimation { to: 1; duration: 600 } }
+            }
+            Label { text: view.recording ? qsTr("REC") : qsTr("LIVE"); font.bold: true; font.letterSpacing: 1.5; font.pixelSize: 14 }
+            Label { text: "·"; opacity: 0.5 }
+            Label { text: view.modeLabel(view.currentFormat); font.pixelSize: 14; opacity: 0.85 }
+            Label { text: "·"; opacity: 0.5 }
+            Label { text: view.enhance.name; font.pixelSize: 14; color: view.accent }
+        }
+    }
+
+    // ---------- bottom floating control bar ----------
+    component BarButton: ToolButton {
+        id: bb
+        property string iconPath
+        property string tip
+        property bool active: false
+        property bool keepColors: false   // multi-colour icons (record / stop)
+        implicitWidth: 56; implicitHeight: 56
+        focusPolicy: Qt.NoFocus
+        icon.source: iconPath
+        icon.width: 26; icon.height: 26
+        icon.color: keepColors ? "transparent" : (active ? view.accent : "white")
+        background: Rectangle {
+            radius: width / 2
+            color: bb.down ? "#40FFFFFF" : (bb.hovered || bb.active ? "#24FFFFFF" : "transparent")
+            Behavior on color { ColorAnimation { duration: 120 } }
+        }
+        ToolTip.visible: hovered && tip !== ""
+        ToolTip.delay: 300
+        ToolTip.text: tip
+    }
+
+    Rectangle {
+        id: controlBar
+        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: view.uiVisible ? 28 : -height }
+        Behavior on anchors.bottomMargin { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+        height: 72
+        width: barRow.implicitWidth + 28
+        radius: height / 2
+        color: view.panelColor
+        border.color: view.hairline
 
         HoverHandler { onHoveredChanged: if (hovered) { view.poke(); hideTimer.stop(); } else hideTimer.restart() }
 
         RowLayout {
-            id: bar
-            anchors { fill: parent; margins: 12 }
-            spacing: 12
+            id: barRow
+            anchors.centerIn: parent
+            spacing: 6
 
-            Button {
-                flat: true
-                text: "←  " + qsTr("Back")
-                focusPolicy: Qt.NoFocus
-                onClicked: view.close()
-            }
-
-            Label { text: qsTr("Capture card:"); visible: view.videoInputs.length > 0 }
-            ComboBox {
-                id: deviceBox
-                Layout.preferredWidth: 300
-                visible: view.videoInputs.length > 0
-                focusPolicy: Qt.NoFocus
-                model: view.videoInputs.map(d => d.description)
-                currentIndex: view.indexOfDevice(view.videoInputs, view.currentDevice)
-                onActivated: (i) => { store.videoDeviceId = view.deviceId(view.videoInputs[i]); store.formatKey = ""; store.audioDeviceId = "__auto__"; }
-            }
-
-            ComboBox {
-                id: formatBox
-                Layout.preferredWidth: 260
-                visible: view.formats.length > 0
-                focusPolicy: Qt.NoFocus
-                model: view.formats.map(f => view.formatLabel(f))
-                currentIndex: view.indexOfFormat(view.currentFormat)
-                onActivated: (i) => store.formatKey = view.formatKey(view.formats[i])
-            }
-
-            Label { text: qsTr("Audio:"); visible: view.currentDevice !== null }
-            ComboBox {
-                id: audioBox
-                visible: view.currentDevice !== null
-                Layout.preferredWidth: 260
-                focusPolicy: Qt.NoFocus
-                model: [qsTr("No audio")].concat(view.audioInputs.map(a => a.description))
-                currentIndex: view.currentAudio ? view.indexOfDevice(view.audioInputs, view.currentAudio) + 1 : 0
-                onActivated: (i) => store.audioDeviceId = (i === 0 ? "__none__" : view.deviceId(view.audioInputs[i - 1]))
-            }
-            Slider {
-                id: volumeSlider
-                visible: view.currentDevice !== null
-                Layout.preferredWidth: 120
-                from: 0; to: 1
-                value: store.volume
-                focusPolicy: Qt.NoFocus
-                enabled: view.currentAudio !== null
-                onMoved: store.volume = value
-            }
-
-            Item { Layout.fillWidth: true }
-
-            Button {
-                flat: true
-                visible: view.currentDevice !== null
-                text: qsTr("Screenshot")
-                focusPolicy: Qt.NoFocus
-                enabled: camera.active
-                onClicked: view.takeScreenshot()
-                ToolTip.visible: hovered; ToolTip.text: "S"
-            }
-            Button {
-                flat: true
-                visible: view.currentDevice !== null
-                text: view.recording ? "■  " + qsTr("Stop") : "●  " + qsTr("Record")
-                Material.foreground: view.recording ? "#FF5252" : undefined
-                focusPolicy: Qt.NoFocus
-                enabled: camera.active
+            BarButton { iconPath: "qrc:/icons/vp-back.svg"; tip: qsTr("Back") + " (Esc)"; onClicked: view.close() }
+            Rectangle { width: 1; height: 32; color: view.hairline; visible: view.currentDevice !== null }
+            BarButton { iconPath: "qrc:/icons/vp-camera.svg"; tip: qsTr("Screenshot") + " (S)"; enabled: camera.active; visible: view.currentDevice !== null; onClicked: view.takeScreenshot() }
+            BarButton {
+                iconPath: view.recording ? "qrc:/icons/vp-stop.svg" : "qrc:/icons/vp-record.svg"
+                tip: (view.recording ? qsTr("Stop") : qsTr("Record")) + " (R)"
+                enabled: camera.active; visible: view.currentDevice !== null
+                active: view.recording
+                keepColors: true
                 onClicked: view.toggleRecording()
-                ToolTip.visible: hovered; ToolTip.text: "R"
             }
-            Button {
-                flat: true
-                text: Chiaki.window.visibility === Window.FullScreen ? qsTr("Window") : qsTr("Fullscreen")
-                focusPolicy: Qt.NoFocus
-                onClicked: view.toggleFullscreen()
-                ToolTip.visible: hovered; ToolTip.text: "F11 / F"
+            BarButton { iconPath: "qrc:/icons/vp-sparkle.svg"; tip: qsTr("Picture: %1").arg(view.enhance.name) + " (E)"; active: store.enhanceMode > 0; visible: view.currentDevice !== null; onClicked: view.cycleEnhance() }
+            BarButton { iconPath: "qrc:/icons/vp-tune.svg"; tip: qsTr("Settings") + " (Tab)"; active: view.panelOpen; visible: view.currentDevice !== null; onClicked: view.panelOpen = !view.panelOpen }
+            BarButton { iconPath: view.fullscreen ? "qrc:/icons/vp-fullscreen-exit.svg" : "qrc:/icons/vp-fullscreen.svg"; tip: (view.fullscreen ? qsTr("Window") : qsTr("Fullscreen")) + " (F11)"; onClicked: view.toggleFullscreen() }
+        }
+    }
+
+    // ---------- side settings panel ----------
+    component SectionTitle: Label {
+        font.pixelSize: 13
+        font.bold: true
+        font.letterSpacing: 1.2
+        opacity: 0.55
+        Layout.topMargin: 14
+    }
+
+    Rectangle {
+        id: panel
+        width: Math.min(440, parent.width - 40)
+        anchors { top: parent.top; bottom: parent.bottom; topMargin: 20; bottomMargin: 120 }
+        x: view.panelOpen ? parent.width - width - 20 : parent.width + 10
+        Behavior on x { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+        visible: x < parent.width
+        radius: 24
+        color: view.panelColor
+        border.color: view.hairline
+
+        MouseArea { anchors.fill: parent; hoverEnabled: true; onPositionChanged: { view.poke(); hideTimer.stop(); } } // keep clicks off the video
+
+        Flickable {
+            anchors { fill: parent; margins: 24 }
+            contentHeight: panelCol.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+
+            ColumnLayout {
+                id: panelCol
+                width: parent.width
+                spacing: 8
+
+                Label { text: qsTr("Capture settings"); font.pixelSize: 22; font.weight: Font.DemiBold }
+
+                SectionTitle { text: qsTr("SOURCE") }
+                ComboBox {
+                    Layout.fillWidth: true
+                    focusPolicy: Qt.NoFocus
+                    model: view.videoInputs.map(d => d.description)
+                    currentIndex: view.indexOfDevice(view.videoInputs, view.currentDevice)
+                    onActivated: (i) => { store.videoDeviceId = view.deviceId(view.videoInputs[i]); store.formatKey = "auto"; store.audioDeviceId = "__auto__"; }
+                }
+
+                SectionTitle { text: qsTr("QUALITY") }
+                ComboBox {
+                    id: modeBox
+                    Layout.fillWidth: true
+                    focusPolicy: Qt.NoFocus
+                    model: [qsTr("Auto: %1").arg(view.modeLabel(view.autoFormat))].concat(view.modes.map(f => view.modeLabel(f)))
+                    currentIndex: {
+                        if (store.formatKey === "auto")
+                            return 0;
+                        for (let i = 0; i < view.modes.length; i++)
+                            if (view.modeKey(view.modes[i]) === store.formatKey)
+                                return i + 1;
+                        return 0;
+                    }
+                    onActivated: (i) => store.formatKey = (i === 0 ? "auto" : view.modeKey(view.modes[i - 1]))
+                }
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 13
+                    opacity: 0.6
+                    text: qsTr("Auto matches your screen (%1 × %2) so the picture is shown 1:1 without scaling, at the card's highest frame rate.").arg(view.screenW).arg(view.screenH)
+                }
+
+                SectionTitle { text: qsTr("PICTURE (GPU)") }
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: 2
+                    rowSpacing: 8
+                    columnSpacing: 8
+                    Repeater {
+                        model: view.enhanceModes
+                        delegate: Rectangle {
+                            required property var modelData
+                            required property int index
+                            Layout.fillWidth: true
+                            implicitHeight: 64
+                            radius: 14
+                            color: store.enhanceMode === index ? "#1F2FD8FF" : (modeHover.hovered ? "#14FFFFFF" : "#0AFFFFFF")
+                            border.color: store.enhanceMode === index ? view.accent : view.hairline
+                            border.width: store.enhanceMode === index ? 2 : 1
+                            HoverHandler { id: modeHover }
+                            TapHandler { onTapped: store.enhanceMode = index }
+                            ColumnLayout {
+                                anchors { fill: parent; margins: 10 }
+                                spacing: 2
+                                Label { text: modelData.name; font.pixelSize: 15; font.weight: Font.DemiBold; color: store.enhanceMode === index ? view.accent : "white" }
+                                Label { Layout.fillWidth: true; text: modelData.hint; font.pixelSize: 11; opacity: 0.6; elide: Text.ElideRight }
+                            }
+                        }
+                    }
+                }
+
+                SectionTitle { text: qsTr("AUDIO") }
+                ComboBox {
+                    Layout.fillWidth: true
+                    focusPolicy: Qt.NoFocus
+                    model: [qsTr("No audio")].concat(view.audioInputs.map(a => a.description))
+                    currentIndex: view.currentAudio ? view.indexOfDevice(view.audioInputs, view.currentAudio) + 1 : 0
+                    onActivated: (i) => store.audioDeviceId = (i === 0 ? "__none__" : view.deviceId(view.audioInputs[i - 1]))
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    enabled: view.currentAudio !== null
+                    Image { source: "qrc:/icons/vp-volume.svg"; sourceSize: Qt.size(24, 24); opacity: 0.8 }
+                    Slider {
+                        Layout.fillWidth: true
+                        from: 0; to: 1
+                        value: store.volume
+                        focusPolicy: Qt.NoFocus
+                        onMoved: store.volume = value
+                    }
+                    Label { text: Math.round(store.volume * 100) + "%"; opacity: 0.7; Layout.preferredWidth: 44 }
+                }
+
+                SectionTitle { text: qsTr("SHORTCUTS") }
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 13
+                    opacity: 0.6
+                    lineHeight: 1.3
+                    text: qsTr("F11 fullscreen · S screenshot · R record · E picture mode · Tab settings · H hide · Esc back")
+                }
             }
         }
     }
 
-    // recording indicator (also visible when the toolbar is hidden)
+    // ---------- status toast ----------
     Rectangle {
-        anchors { right: parent.right; top: parent.top; margins: 20 }
-        visible: view.recording && !view.uiVisible
-        width: 18; height: 18; radius: 9
-        color: "#FF3B30"
-        SequentialAnimation on opacity { running: parent.visible; loops: Animation.Infinite; NumberAnimation { to: 0.2; duration: 600 } NumberAnimation { to: 1; duration: 600 } }
-    }
-
-    // ---------- status / hints ----------
-    Rectangle {
-        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 40 }
-        width: Math.min(statusLabel.implicitWidth + 40, parent.width - 80)
+        anchors { horizontalCenter: parent.horizontalCenter; bottom: controlBar.top; bottomMargin: 16 }
+        width: Math.min(statusLabel.implicitWidth + 44, parent.width - 80)
         height: statusLabel.implicitHeight + 24
-        radius: 12
-        color: "#E60B0F2E"
+        radius: height > 60 ? 18 : height / 2
+        color: view.panelColor
+        border.color: view.hairline
         visible: view.statusText !== ""
         Label {
             id: statusLabel
             anchors.centerIn: parent
-            width: Math.min(implicitWidth, parent.parent.width - 120)
+            width: Math.min(implicitWidth, parent.parent.width - 124)
             wrapMode: Text.Wrap
             horizontalAlignment: Text.AlignHCenter
             text: view.statusText
         }
     }
 
-    Label {
-        anchors { left: parent.left; bottom: parent.bottom; margins: 16 }
-        visible: view.uiVisible && camera.active
-        opacity: 0.7
-        font.pixelSize: 16
-        text: view.formatLabel(view.currentFormat) + (view.currentAudio ? "" : "  ·  " + qsTr("no audio"))
-              + "     " + qsTr("F11 fullscreen · S screenshot · R record · H hide · Esc back")
-    }
-
-    Timer { id: hideTimer; interval: 3000; onTriggered: if (view.currentDevice) view.uiVisible = false }
+    Timer { id: hideTimer; interval: 3000; onTriggered: if (view.currentDevice && !view.panelOpen) view.uiVisible = false }
     Timer { id: statusTimer; interval: 5000; onTriggered: view.statusText = "" }
 }

@@ -66,10 +66,6 @@
         <translation>Geri</translation>
     </message>
     <message>
-        <source>Capture card:</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
         <source>Audio:</source>
         <translation>Ses:</translation>
     </message>
@@ -104,6 +100,90 @@
     <message>
         <source>F11 fullscreen · S screenshot · R record · H hide · Esc back</source>
         <translation>F11 tam ekran · S ekran görüntüsü · R kayıt · H gizle · Esc geri</translation>
+    </message>
+    <message>
+        <source>Natural</source>
+        <translation>Doğal</translation>
+    </message>
+    <message>
+        <source>Unprocessed picture from the card</source>
+        <translation>Karttan gelen işlenmemiş görüntü</translation>
+    </message>
+    <message>
+        <source>Sharp</source>
+        <translation>Keskin</translation>
+    </message>
+    <message>
+        <source>Adaptive sharpening on the GPU (recommended)</source>
+        <translation>GPU ile uyarlanabilir keskinleştirme (önerilen)</translation>
+    </message>
+    <message>
+        <source>Ultra Sharp</source>
+        <translation>Ultra Keskin</translation>
+    </message>
+    <message>
+        <source>Maximum detail, may look harsh in some games</source>
+        <translation>En fazla detay, bazı oyunlarda sert görünebilir</translation>
+    </message>
+    <message>
+        <source>Vivid</source>
+        <translation>Canlı</translation>
+    </message>
+    <message>
+        <source>Sharpening plus richer colors and contrast</source>
+        <translation>Keskinlik + daha canlı renk ve kontrast</translation>
+    </message>
+    <message>
+        <source>Picture: %1</source>
+        <translation>Görüntü: %1</translation>
+    </message>
+    <message>
+        <source>REC</source>
+        <translation>KAYIT</translation>
+    </message>
+    <message>
+        <source>LIVE</source>
+        <translation>CANLI</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Ayarlar</translation>
+    </message>
+    <message>
+        <source>Capture settings</source>
+        <translation>Capture ayarları</translation>
+    </message>
+    <message>
+        <source>SOURCE</source>
+        <translation>KAYNAK</translation>
+    </message>
+    <message>
+        <source>QUALITY</source>
+        <translation>KALİTE</translation>
+    </message>
+    <message>
+        <source>Auto: %1</source>
+        <translation>Otomatik: %1</translation>
+    </message>
+    <message>
+        <source>Auto matches your screen (%1 × %2) so the picture is shown 1:1 without scaling, at the card's highest frame rate.</source>
+        <translation>Otomatik mod ekranına (%1 × %2) uyar: görüntü ölçeklenmeden 1:1 ve kartın en yüksek kare hızıyla gösterilir.</translation>
+    </message>
+    <message>
+        <source>PICTURE (GPU)</source>
+        <translation>GÖRÜNTÜ (GPU)</translation>
+    </message>
+    <message>
+        <source>AUDIO</source>
+        <translation>SES</translation>
+    </message>
+    <message>
+        <source>SHORTCUTS</source>
+        <translation>KISAYOLLAR</translation>
+    </message>
+    <message>
+        <source>F11 fullscreen · S screenshot · R record · E picture mode · Tab settings · H hide · Esc back</source>
+        <translation>F11 tam ekran · S ekran görüntüsü · R kayıt · E görüntü modu · Tab ayarlar · H gizle · Esc geri</translation>
     </message>
 </context>
 <context>
@@ -523,6 +603,22 @@ Bu şunları sağlar:
         <source>Capture Card</source>
         <translation type="unfinished" />
     </message>
+    <message>
+        <source>Ready</source>
+        <translation>Hazır</translation>
+    </message>
+    <message>
+        <source>Standby</source>
+        <translation>Dinlenme</translation>
+    </message>
+    <message>
+        <source>Registered</source>
+        <translation>Kayıtlı</translation>
+    </message>
+    <message>
+        <source>Not registered</source>
+        <translation>Kayıtsız</translation>
+    </message>
 </context>
 <context>
     <name>ManualHostDialog</name>
@@ -593,6 +689,14 @@ Bu şunları sağlar:
         <source>Error: %1!</source>
         <translation>Hata: %1!</translation>
     </message>
+    <message>
+        <source>reload + clear cookies</source>
+        <translation>yenile + çerezleri temizle</translation>
+    </message>
+    <message>
+        <source>Use external browser</source>
+        <translation>Harici tarayıcı kullan</translation>
+    </message>
 </context>
 <context>
     <name>PSNTokenDialog</name>
@@ -627,6 +731,14 @@ Bu şunları sağlar:
     <message>
         <source>Create PSN Automatic Remote Connection Token</source>
         <translation>PSN Otomatik Uzak Bağlantı Anahtarı Oluştur</translation>
+    </message>
+    <message>
+        <source>reload + clear cookies</source>
+        <translation>yenile + çerezleri temizle</translation>
+    </message>
+    <message>
+        <source>Use external browser</source>
+        <translation>Harici tarayıcı kullan</translation>
     </message>
 </context>
 <context>
