@@ -280,12 +280,12 @@ void GameTranslator::downloadModels(bool text, bool speech_models)
         return;
     dl_text = tr("Preparing download...");
     dl_total = dl_done_bytes = dl_current = 0;
-    emit downloadChanged();
     QNetworkRequest req(QUrl(QString::fromLatin1(kModelsRelease)));
     req.setRawHeader("Accept", "application/vnd.github+json");
     req.setTransferTimeout(20000);
     QNetworkReply *reply = net.get(req);
     dl_reply = reply;
+    emit downloadChanged();
     connect(reply, &QNetworkReply::finished, this, [this, reply, text, speech_models] {
         reply->deleteLater();
         dl_reply = nullptr;
