@@ -4,6 +4,7 @@
 #include <QDebug>
 #include <QRegularExpression>
 #include <algorithm>
+#include <cstring>
 #include <deque>
 #include <mutex>
 

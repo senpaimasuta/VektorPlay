@@ -376,6 +376,134 @@
         <source>F11 fullscreen · S screenshot · R record · F9 save replay · E picture mode · P mini window · Tab settings · H hide · Esc back</source>
         <translation>F11 tam ekran · S ekran görüntüsü · R kayıt · F9 tekrarı kaydet · E görüntü modu · P mini pencere · Tab ayarlar · H gizle · Esc geri</translation>
     </message>
+    <message>
+        <source>Live translation off</source>
+        <translation>Anlık çeviri kapalı</translation>
+    </message>
+    <message>
+        <source>Live translation on. Download the AI models in Settings (Tab) &gt; Translation first.</source>
+        <translation>Anlık çeviri açık. Önce Ayarlar (Tab) &gt; Çeviri bölümünden yapay zeka modellerini indirin.</translation>
+    </message>
+    <message>
+        <source>Live translation on</source>
+        <translation>Anlık çeviri açık</translation>
+    </message>
+    <message>
+        <source>Listening...</source>
+        <translation>Dinleniyor...</translation>
+    </message>
+    <message>
+        <source>TRANSLATION</source>
+        <translation>ÇEVİRİ</translation>
+    </message>
+    <message>
+        <source>Live translation</source>
+        <translation>Anlık çeviri</translation>
+    </message>
+    <message>
+        <source>LIVE TRANSLATION (AI)</source>
+        <translation>ANLIK ÇEVİRİ (YAPAY ZEKA)</translation>
+    </message>
+    <message>
+        <source>Translate to Turkish</source>
+        <translation>Türkçeye çevir</translation>
+    </message>
+    <message>
+        <source>Reads the text on the screen and the spoken dialogue and shows them in Turkish. Shortcut: T</source>
+        <translation>Ekrandaki yazıları ve konuşmaları okuyup Türkçe gösterir. Kısayol: T</translation>
+    </message>
+    <message>
+        <source>Text on the screen</source>
+        <translation>Ekrandaki yazılar</translation>
+    </message>
+    <message>
+        <source>Spoken dialogue (subtitles)</source>
+        <translation>Konuşmalar (altyazı)</translation>
+    </message>
+    <message>
+        <source>Translator</source>
+        <translation>Çevirmen</translation>
+    </message>
+    <message>
+        <source>Offline (free)</source>
+        <translation>Çevrimdışı (ücretsiz)</translation>
+    </message>
+    <message>
+        <source>Claude (API key)</source>
+        <translation>Claude (API anahtarı)</translation>
+    </message>
+    <message>
+        <source>OpenAI or compatible (API key)</source>
+        <translation>OpenAI veya uyumlu (API anahtarı)</translation>
+    </message>
+    <message>
+        <source>Runs on this PC, no internet needed after the download. Good for menus and descriptions; wording can be literal.</source>
+        <translation>Bu bilgisayarda çalışır, indirdikten sonra internet gerekmez. Menüler ve açıklamalar için iyidir; ifadeler bazen kelimesi kelimesine olabilir.</translation>
+    </message>
+    <message>
+        <source>Understands context and game terms and gives natural Turkish. Needs internet; the AI service charges a small amount per use.</source>
+        <translation>Bağlamı ve oyun terimlerini anlar, doğal Türkçe verir. İnternet gerekir; yapay zeka hizmeti kullandıkça az bir ücret alır.</translation>
+    </message>
+    <message>
+        <source>Translation model (about 240 MB)</source>
+        <translation>Çeviri modeli (yaklaşık 240 MB)</translation>
+    </message>
+    <message>
+        <source>Speech model (about 190 MB)</source>
+        <translation>Konuşma modeli (yaklaşık 190 MB)</translation>
+    </message>
+    <message>
+        <source>Download models</source>
+        <translation>Modelleri indir</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>İptal</translation>
+    </message>
+    <message>
+        <source>Claude API key (sk-ant-...)</source>
+        <translation>Claude API anahtarı (sk-ant-...)</translation>
+    </message>
+    <message>
+        <source>API key</source>
+        <translation>API anahtarı</translation>
+    </message>
+    <message>
+        <source>Model (default: %1)</source>
+        <translation>Model (varsayılan: %1)</translation>
+    </message>
+    <message>
+        <source>Server address (default: https://api.openai.com/v1)</source>
+        <translation>Sunucu adresi (varsayılan: https://api.openai.com/v1)</translation>
+    </message>
+    <message>
+        <source>The key is stored only on this PC. Speech is still recognised on this PC; only the text is sent for translation.</source>
+        <translation>Anahtar yalnızca bu bilgisayarda saklanır. Konuşmalar yine bu bilgisayarda yazıya dökülür; çeviri için yalnızca metin gönderilir.</translation>
+    </message>
+    <message>
+        <source>Game name (optional, e.g. Gran Turismo 7)</source>
+        <translation>Oyun adı (isteğe bağlı, ör. Gran Turismo 7)</translation>
+    </message>
+    <message>
+        <source>Text recognition: %1</source>
+        <translation>Yazı tanıma: %1</translation>
+    </message>
+    <message>
+        <source>not available</source>
+        <translation>kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>last translation %1 ms</source>
+        <translation>son çeviri %1 ms</translation>
+    </message>
+    <message>
+        <source>Install English text recognition (Windows)</source>
+        <translation>İngilizce yazı tanımayı yükle (Windows)</translation>
+    </message>
+    <message>
+        <source>F11 fullscreen · S screenshot · R record · F9 save replay · T translate · E picture mode · P mini window · Tab settings · H hide · Esc back</source>
+        <translation>F11 tam ekran · S ekran görüntüsü · R kayıt · F9 tekrarı kaydet · T çeviri · E görüntü modu · P mini pencere · Tab ayarlar · H gizle · Esc geri</translation>
+    </message>
 </context>
 <context>
     <name>ClipExtractor</name>
@@ -626,6 +754,89 @@
     <message>
         <source>(1000)</source>
         <translation type="unfinished" />
+    </message>
+</context>
+<context>
+    <name>GameTranslator</name>
+    <message>
+        <source>Installing English text recognition... This can take a few minutes; restart the translator afterwards.</source>
+        <translation>İngilizce yazı tanıma yükleniyor... Birkaç dakika sürebilir; bittikten sonra çeviriyi kapatıp açın.</translation>
+    </message>
+    <message>
+        <source>Could not start the installation of English text recognition.</source>
+        <translation>İngilizce yazı tanıma kurulumu başlatılamadı.</translation>
+    </message>
+    <message>
+        <source>Preparing download...</source>
+        <translation>İndirme hazırlanıyor...</translation>
+    </message>
+    <message>
+        <source>Download failed: %1</source>
+        <translation>İndirme başarısız: %1</translation>
+    </message>
+    <message>
+        <source>The models are already downloaded.</source>
+        <translation>Modeller zaten indirilmiş.</translation>
+    </message>
+    <message>
+        <source>Download finished.</source>
+        <translation>İndirme tamamlandı.</translation>
+    </message>
+    <message>
+        <source>Cannot write to %1</source>
+        <translation>%1 konumuna yazılamıyor</translation>
+    </message>
+    <message>
+        <source>Downloading %1...</source>
+        <translation>%1 indiriliyor...</translation>
+    </message>
+    <message>
+        <source>incomplete file</source>
+        <translation>eksik dosya</translation>
+    </message>
+    <message>
+        <source>Offline translation is not available in this build. Choose Claude or OpenAI in the settings.</source>
+        <translation>Bu sürümde çevrimdışı çeviri yok. Ayarlardan Claude veya OpenAI seçin.</translation>
+    </message>
+    <message>
+        <source>Download the translation model in the settings panel (Tab) first.</source>
+        <translation>Önce ayarlar panelinden (Tab) çeviri modelini indirin.</translation>
+    </message>
+    <message>
+        <source>Loading the translation model...</source>
+        <translation>Çeviri modeli yükleniyor...</translation>
+    </message>
+    <message>
+        <source>The translation model could not be loaded: %1</source>
+        <translation>Çeviri modeli yüklenemedi: %1</translation>
+    </message>
+    <message>
+        <source>Download the speech model in the settings panel (Tab) first.</source>
+        <translation>Önce ayarlar panelinden (Tab) konuşma modelini indirin.</translation>
+    </message>
+    <message>
+        <source>Text recognition failed: %1</source>
+        <translation>Yazı tanıma başarısız: %1</translation>
+    </message>
+    <message>
+        <source>Enter your Claude API key in the settings panel (Tab).</source>
+        <translation>Ayarlar panelinde (Tab) Claude API anahtarınızı girin.</translation>
+    </message>
+    <message>
+        <source>Enter your OpenAI API key in the settings panel (Tab).</source>
+        <translation>Ayarlar panelinde (Tab) OpenAI API anahtarınızı girin.</translation>
+    </message>
+    <message>
+        <source>unexpected answer from the AI service</source>
+        <translation>yapay zeka hizmetinden beklenmeyen yanıt</translation>
+    </message>
+    <message>
+        <source>Translation failed: %1</source>
+        <translation>Çeviri başarısız: %1</translation>
+    </message>
+    <message>
+        <source>Speech recognition could not start: %1</source>
+        <translation>Konuşma tanıma başlatılamadı: %1</translation>
     </message>
 </context>
 <context>

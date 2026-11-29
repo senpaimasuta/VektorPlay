@@ -19,6 +19,7 @@
 #include <QDebug>
 #include <QMutex>
 #include <cstring>
+#include <cmath>
 #include <algorithm>
 
 #if !defined(_WIN32) && defined(VP_HAVE_TESSERACT)

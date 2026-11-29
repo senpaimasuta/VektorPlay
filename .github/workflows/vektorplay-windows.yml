@@ -141,7 +141,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}\trdeps
-          key: trdeps-win64-spm0.2.3-ct2v4.9.1-whisperv1.9.6-v1
+          key: trdeps-win64-spm0.2.0-ct2v4.9.1-whisperv1.9.6-v1
 
       - name: Build translator engines (SentencePiece, CTranslate2, whisper.cpp)
         if: steps.trdeps-cache.outputs.cache-hit != 'true'
@@ -152,8 +152,8 @@ jobs:
           $prefix = "${{ github.workspace }}\trdeps"
           function Check { if ($LASTEXITCODE -ne 0) { throw "command failed with exit code $LASTEXITCODE" } }
 
-          git clone --depth 1 --branch v0.2.3 https://github.com/google/sentencepiece.git; Check
-          cmake -S sentencepiece -B spm-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSPM_ENABLE_SHARED=OFF -DSPM_ENABLE_TCMALLOC=OFF -DCMAKE_INSTALL_PREFIX="$prefix"; Check
+          git clone --depth 1 --branch v0.2.0 https://github.com/google/sentencepiece.git; Check
+          cmake -S sentencepiece -B spm-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSPM_ENABLE_SHARED=OFF -DSPM_ENABLE_TCMALLOC=OFF -DSPM_PROTOBUF_PROVIDER=internal -DSPM_ABSL_PROVIDER=internal -DCMAKE_INSTALL_PREFIX="$prefix"; Check
           cmake --build spm-build; Check
           cmake --install spm-build; Check
 
@@ -178,7 +178,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ github.workspace }}\trdeps
-          key: trdeps-win64-spm0.2.3-ct2v4.9.1-whisperv1.9.6-v1
+          key: trdeps-win64-spm0.2.0-ct2v4.9.1-whisperv1.9.6-v1
 
       - name: Make build directory
         run: |
