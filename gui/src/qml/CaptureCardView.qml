@@ -7,17 +7,23 @@ import QtQuick.Window
 import QtQuick.Layouts
 import QtQuick.Controls
 import QtQuick.Controls.Material
+import QtQuick.Controls.impl
 import QtMultimedia
 import org.streetpea.chiaking
 
 Rectangle {
     id: view
-    color: "black"
+    color: studio ? "#0D0E12" : "black"
     focus: true
+    Material.accent: accent
 
-    readonly property color accent: "#2FD8FF"
-    readonly property color panelColor: "#E6111528"
-    readonly property color hairline: "#26FFFFFF"
+    // studio look: graphite surfaces, warm orange accent, cyan for translation
+    readonly property color accent: "#FF7A1A"
+    readonly property color accent2: "#2FD8FF"
+    readonly property color surfaceColor: "#15161B"
+    readonly property color cardColor: "#1B1C22"
+    readonly property color panelColor: "#EB15161B"
+    readonly property color hairline: "#262830"
     readonly property int pixelFormatJpeg: 29 // QVideoFrameFormat::Format_Jpeg
 
     // ---------- persisted choices ----------
@@ -37,6 +43,8 @@ Rectangle {
         property int recCodec: 0      // 0 H.264, 1 HEVC, 2 AV1
         property int recBitrateMbps: 40
         property bool translateOn: false
+        property bool studioMode: true
+        property int sideTab: 0
     }
 
     MediaDevices { id: devices }
@@ -85,6 +93,7 @@ Rectangle {
 
     // Mini window (always on top, bottom right)
     property bool mini: false
+    readonly property bool studio: store.studioMode && !mini && currentDevice !== null
     property var savedGeometry: null
     readonly property bool isMjpeg: currentFormat ? Number(currentFormat.pixelFormat) === pixelFormatJpeg : false
     readonly property real denoiseAmount: store.denoiseMode === 2 ? 0.7 : (store.denoiseMode === 1 && isMjpeg ? 0.55 : 0.0)
@@ -422,6 +431,13 @@ Rectangle {
             Chiaki.window.showFullScreen();
     }
 
+    function toggleStudio() {
+        store.studioMode = !store.studioMode;
+        panelOpen = false;
+        poke();
+        showStatus(store.studioMode ? qsTr("Studio layout") : qsTr("Game mode"));
+    }
+
     function cycleEnhance() {
         store.enhanceMode = (store.enhanceMode + 1) % enhanceModes.length;
         showStatus(qsTr("Picture: %1").arg(enhance.name));
@@ -468,7 +484,7 @@ Rectangle {
         const needsSpeech = translator.speechEnabled && !translator.speechModelReady;
         if (needsText || needsSpeech) {
             showStatus(qsTr("Live translation on. Download the AI models in Settings (Tab) > Translation first."));
-            panelOpen = true;
+            if (studio) store.sideTab = 3; else panelOpen = true;
         } else {
             showStatus(qsTr("Live translation on"));
         }
@@ -495,8 +511,11 @@ Rectangle {
         case Qt.Key_H:
             uiVisible = !uiVisible; event.accepted = true; break;
         case Qt.Key_Tab:
-            if (!mini) panelOpen = !panelOpen;
+            if (studio) store.sideTab = (store.sideTab + 1) % 5;
+            else if (!mini) panelOpen = !panelOpen;
             event.accepted = true; break;
+        case Qt.Key_M:
+            toggleStudio(); event.accepted = true; break;
         case Qt.Key_F9:
             saveReplay(); event.accepted = true; break;
         case Qt.Key_P:
@@ -629,147 +648,1132 @@ Rectangle {
         onErrorStringChanged: if (errorString !== "") view.showStatus(errorString)
     }
 
-    VideoOutput {
-        id: videoOutput
-        anchors.fill: parent
-        fillMode: VideoOutput.PreserveAspectFit
+    FrameStats {
+        id: stats
+        videoSink: videoOutput.videoSink
+        window: Chiaki.window
+        running: camera.active
+    }
 
-        // GPU picture enhancement (sharpening / color) rendered at screen resolution
-        layer.enabled: view.enhance.sharp > 0 || view.enhance.sat !== 1.0 || view.enhance.con !== 1.0 || store.levelsFix || view.denoiseAmount > 0
-        layer.smooth: true
-        layer.effect: ShaderEffect {
-            property real sharpness: view.enhance.sharp
-            property real saturation: view.enhance.sat
-            property real contrast: view.enhance.con
-            property real levels: store.levelsFix ? 1.0 : 0.0
-            property real denoise: view.denoiseAmount
-            property point texel: Qt.point(1.0 / Math.max(1, width), 1.0 / Math.max(1, height))
-            fragmentShader: "qrc:/shaders/capture_enhance.frag.qsb"
+    // ======================================================================
+    // Layout: "studio" (top bar, preview, side panel, live statistics) or
+    // "game" (full picture with a floating control bar).
+    // ======================================================================
+
+    readonly property int gap: 10
+    readonly property int sideWidth: Math.max(330, Math.min(400, width * 0.27))
+    readonly property int statsHeight: height > 820 ? 176 : 150
+
+    // ---------- shared building blocks ----------
+    component SectionTitle: Label {
+        font.pixelSize: 11
+        font.bold: true
+        font.letterSpacing: 1.4
+        opacity: 0.5
+        Layout.topMargin: 6
+    }
+
+    component Chip: Rectangle {
+        property string text
+        property color tint: "white"
+        property bool strong: false
+        implicitHeight: 26
+        implicitWidth: chipLabel.implicitWidth + 20
+        radius: 7
+        color: strong ? Qt.rgba(tint.r, tint.g, tint.b, 0.16) : "#1F2026"
+        border.color: strong ? Qt.rgba(tint.r, tint.g, tint.b, 0.45) : view.hairline
+        Label { id: chipLabel; anchors.centerIn: parent; text: parent.text; font.pixelSize: 12; font.weight: Font.Medium; color: parent.strong ? parent.tint : "#D8DAE0" }
+    }
+
+    component PillButton: AbstractButton {
+        id: pill
+        property string iconPath
+        property bool active: false
+        property color tint: view.accent
+        property bool keepColors: false
+        property string tip
+        implicitHeight: 34
+        implicitWidth: pillRow.implicitWidth + 22
+        focusPolicy: Qt.NoFocus
+        hoverEnabled: true
+        background: Rectangle {
+            radius: 9
+            color: pill.active ? Qt.rgba(pill.tint.r, pill.tint.g, pill.tint.b, 0.16) : (pill.down ? "#30323A" : (pill.hovered ? "#26272E" : "#1C1D23"))
+            border.color: pill.active ? Qt.rgba(pill.tint.r, pill.tint.g, pill.tint.b, 0.6) : view.hairline
+            Behavior on color { ColorAnimation { duration: 120 } }
+        }
+        contentItem: RowLayout {
+            id: pillRow
+            spacing: 7
+            IconImage {
+                visible: pill.iconPath !== ""
+                source: pill.iconPath
+                sourceSize: Qt.size(18, 18)
+                Layout.preferredWidth: 18; Layout.preferredHeight: 18
+                color: pill.keepColors ? "transparent" : (pill.active ? pill.tint : "#E6E8EE")
+            }
+            Label { visible: pill.text !== ""; text: pill.text; font.pixelSize: 13; font.weight: Font.Medium; color: pill.active ? pill.tint : "#E6E8EE" }
+        }
+        ToolTip.visible: hovered && tip !== ""
+        ToolTip.delay: 400
+        ToolTip.text: tip
+    }
+
+    component SettingCard: Rectangle {
+        id: card
+        property string title
+        property string subtitle
+        property string iconPath
+        property color tint: view.accent
+        property bool switchable: false
+        property bool checked: false
+        signal toggled(bool on)
+        default property alias content: cardBody.data
+        Layout.fillWidth: true
+        implicitHeight: cardCol.implicitHeight + 24
+        radius: 14
+        color: view.cardColor
+        border.color: card.switchable && card.checked ? Qt.rgba(tint.r, tint.g, tint.b, 0.35) : view.hairline
+        ColumnLayout {
+            id: cardCol
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+            spacing: 10
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 12
+                Rectangle {
+                    visible: card.iconPath !== ""
+                    Layout.alignment: Qt.AlignTop
+                    width: 34; height: 34; radius: 10
+                    color: Qt.rgba(card.tint.r, card.tint.g, card.tint.b, 0.16)
+                    IconImage { anchors.centerIn: parent; source: card.iconPath; sourceSize: Qt.size(19, 19); width: 19; height: 19; color: card.tint }
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    Label { Layout.fillWidth: true; text: card.title; font.pixelSize: 14; font.weight: Font.DemiBold; wrapMode: Text.Wrap }
+                    Label { visible: card.subtitle !== ""; Layout.fillWidth: true; wrapMode: Text.Wrap; text: card.subtitle; font.pixelSize: 12; opacity: 0.55 }
+                }
+                Switch {
+                    visible: card.switchable
+                    Layout.alignment: Qt.AlignTop
+                    checked: card.checked
+                    focusPolicy: Qt.NoFocus
+                    onToggled: card.toggled(checked)
+                }
+            }
+            ColumnLayout {
+                id: cardBody
+                Layout.fillWidth: true
+                spacing: 8
+                visible: children.length > 0
+            }
         }
     }
 
-    MouseArea {
-        anchors.fill: parent
-        hoverEnabled: true
-        acceptedButtons: Qt.LeftButton
-        cursorShape: view.uiVisible ? Qt.ArrowCursor : Qt.BlankCursor
-        onPositionChanged: view.poke()
-        onClicked: { view.poke(); view.panelOpen = false; view.forceActiveFocus(); }
-        onDoubleClicked: view.toggleFullscreen()
+    component CompactCombo: ComboBox {
+        implicitHeight: 38
+        topInset: 0
+        bottomInset: 0
+        font.pixelSize: 13
+        Material.background: "#1F2026"
+        Material.roundedScale: Material.SmallScale
     }
 
-    // ---------- translation overlay (placed over the original text) ----------
-    Item {
-        id: translationOverlay
-        x: videoOutput.contentRect.x
-        y: videoOutput.contentRect.y
-        width: videoOutput.contentRect.width
-        height: videoOutput.contentRect.height
-        visible: translator.enabled && translator.textEnabled
+    component CompactField: TextField {
+        implicitHeight: 40
+        topInset: 0
+        bottomInset: 0
+        font.pixelSize: 13
+        leftPadding: 12
+        Material.containerStyle: Material.Outlined
+    }
 
-        Repeater {
-            model: translator.blocks
-            delegate: Rectangle {
-                required property var modelData
-                readonly property real lineH: Math.max(12, modelData.lh * translationOverlay.height)
-                x: modelData.x * translationOverlay.width - 6
-                y: modelData.y * translationOverlay.height - 4
-                width: Math.max(modelData.w * translationOverlay.width + 12, 90)
-                height: Math.max(modelData.h * translationOverlay.height + 8, lineH + 8)
-                radius: 6
-                color: "#FA0C1024"
-                border.color: "#662FD8FF"
-                opacity: 0
-                Component.onCompleted: opacity = 1
-                Behavior on opacity { NumberAnimation { duration: 160 } }
-                Text {
-                    anchors { fill: parent; leftMargin: 6; rightMargin: 6; topMargin: 2; bottomMargin: 2 }
-                    text: modelData.text
-                    color: "white"
-                    wrapMode: Text.WordWrap
-                    fontSizeMode: Text.Fit
-                    minimumPixelSize: 10
-                    font.pixelSize: Math.min(48, parent.lineH * 0.95)
-                    verticalAlignment: Text.AlignVCenter
+    component OptionRow: RowLayout {
+        property string label
+        default property alias control: optSlot.data
+        Layout.fillWidth: true
+        spacing: 10
+        Label { text: parent.label; font.pixelSize: 13; opacity: 0.85; Layout.fillWidth: true; wrapMode: Text.Wrap }
+        Item { id: optSlot; implicitWidth: childrenRect.width; implicitHeight: childrenRect.height }
+    }
+
+    component StatRow: RowLayout {
+        property string label
+        property string value
+        property color valueColor: "#E6E8EE"
+        Layout.fillWidth: true
+        Label { text: parent.label; font.pixelSize: 12; opacity: 0.55; Layout.fillWidth: true; elide: Text.ElideRight }
+        Label { text: parent.value; font.pixelSize: 12; font.family: "Consolas, Menlo, monospace"; color: parent.valueColor }
+    }
+
+    component MeterRow: RowLayout {
+        property string label
+        property real value: 0
+        property real maximum: 1
+        property string valueText
+        property color tint: view.accent
+        Layout.fillWidth: true
+        spacing: 10
+        Label { text: parent.label; font.pixelSize: 12; opacity: 0.55; Layout.preferredWidth: 104; elide: Text.ElideRight }
+        Rectangle {
+            Layout.fillWidth: true
+            height: 4; radius: 2
+            color: "#2A2C33"
+            Rectangle {
+                height: parent.height; radius: 2
+                width: parent.width * Math.max(0, Math.min(1, parent.parent.maximum > 0 ? parent.parent.value / parent.parent.maximum : 0))
+                color: parent.parent.tint
+                Behavior on width { NumberAnimation { duration: 240 } }
+            }
+        }
+        Label { text: parent.valueText; font.pixelSize: 12; font.family: "Consolas, Menlo, monospace"; Layout.preferredWidth: 64; horizontalAlignment: Text.AlignRight }
+    }
+
+    component RingGauge: Item {
+        id: ring
+        property real value: 0      // 0..1
+        property string valueText
+        property string label
+        property color tint: view.accent
+        implicitWidth: 72
+        implicitHeight: 88
+        onValueChanged: ringCanvas.requestPaint()
+        onTintChanged: ringCanvas.requestPaint()
+        Canvas {
+            id: ringCanvas
+            width: 62; height: 62
+            anchors.horizontalCenter: parent.horizontalCenter
+            onPaint: {
+                const ctx = getContext("2d");
+                ctx.reset();
+                ctx.lineWidth = 5;
+                ctx.lineCap = "round";
+                ctx.strokeStyle = "#2A2C33";
+                ctx.beginPath(); ctx.arc(31, 31, 26, 0, 2 * Math.PI); ctx.stroke();
+                ctx.strokeStyle = ring.tint;
+                ctx.beginPath();
+                ctx.arc(31, 31, 26, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * Math.max(0.001, Math.min(1, ring.value)));
+                ctx.stroke();
+            }
+            Label { anchors.centerIn: parent; text: ring.valueText; font.pixelSize: 13; font.bold: true }
+        }
+        Label {
+            anchors { top: ringCanvas.bottom; topMargin: 5; horizontalCenter: parent.horizontalCenter }
+            text: ring.label; font.pixelSize: 11; opacity: 0.55
+        }
+    }
+
+    component StatsCard: Rectangle {
+        property string title
+        default property alias content: statsBody.data
+        radius: 14
+        color: view.surfaceColor
+        border.color: view.hairline
+        Label {
+            id: statsTitle
+            anchors { left: parent.left; top: parent.top; leftMargin: 16; topMargin: 12 }
+            text: parent.title; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.4; opacity: 0.5
+        }
+        Item {
+            id: statsBody
+            anchors { left: parent.left; right: parent.right; top: statsTitle.bottom; bottom: parent.bottom; leftMargin: 16; rightMargin: 16; topMargin: 8; bottomMargin: 12 }
+        }
+    }
+
+    component BarButton: ToolButton {
+        id: bb
+        property string iconPath
+        property string tip
+        property bool active: false
+        property bool keepColors: false   // multi-colour icons (record / stop)
+        implicitWidth: 56; implicitHeight: 56
+        focusPolicy: Qt.NoFocus
+        icon.source: iconPath
+        icon.width: 26; icon.height: 26
+        icon.color: keepColors ? "transparent" : (active ? view.accent : "white")
+        background: Rectangle {
+            radius: width / 2
+            color: bb.down ? "#40FFFFFF" : (bb.hovered || bb.active ? "#24FFFFFF" : "transparent")
+            Behavior on color { ColorAnimation { duration: 120 } }
+        }
+        ToolTip.visible: hovered && tip !== ""
+        ToolTip.delay: 300
+        ToolTip.text: tip
+    }
+
+    // processing steps currently applied to the picture (shown as a pipeline)
+    readonly property var pipeline: {
+        const steps = [];
+        steps.push({ text: qsTr("Input") + "  " + (stats.resolution.width > 0 ? stats.resolution.width + "×" + stats.resolution.height : modeLabel(currentFormat)), strong: false });
+        if (store.levelsFix) steps.push({ text: qsTr("Full color range"), strong: true });
+        if (denoiseAmount > 0) steps.push({ text: qsTr("Noise reduction"), strong: true });
+        if (enhance.sharp > 0) steps.push({ text: qsTr("Sharpening") + " · " + enhance.name, strong: true });
+        if (enhance.sat !== 1.0) steps.push({ text: qsTr("Vivid colors"), strong: true });
+        if (translator.enabled) steps.push({ text: qsTr("Translation"), strong: true });
+        if (replayActive) steps.push({ text: qsTr("Instant Replay"), strong: true });
+        if (recording) steps.push({ text: qsTr("Recording"), strong: true });
+        steps.push({ text: qsTr("Output") + "  " + Math.round(videoOutput.contentRect.width * Screen.devicePixelRatio) + "×" + Math.round(videoOutput.contentRect.height * Screen.devicePixelRatio), strong: false });
+        return steps;
+    }
+
+    // ---------- studio: top bar ----------
+    Rectangle {
+        id: topBar
+        visible: view.studio
+        anchors { left: parent.left; right: parent.right; top: parent.top }
+        height: 56
+        color: view.surfaceColor
+        Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 1; color: view.hairline }
+
+        RowLayout {
+            anchors { fill: parent; leftMargin: 14; rightMargin: 14 }
+            spacing: 8
+
+            PillButton { iconPath: "qrc:/icons/vp-back.svg"; tip: qsTr("Back") + " (Esc)"; onClicked: view.close() }
+            Rectangle {
+                Layout.leftMargin: 4
+                width: 8; height: 8; radius: 4
+                color: view.recording ? "#FF453A" : (camera.active ? "#30D158" : "#8E8E93")
+                SequentialAnimation on opacity { running: view.recording; loops: Animation.Infinite; NumberAnimation { to: 0.25; duration: 600 } NumberAnimation { to: 1; duration: 600 } }
+            }
+            Label {
+                text: view.currentDevice ? view.currentDevice.description : ""
+                font.pixelSize: 14
+                font.weight: Font.DemiBold
+                elide: Text.ElideRight
+                Layout.maximumWidth: 260
+            }
+            Chip { text: view.modeLabel(view.currentFormat).replace("  ·  ", " · "); visible: text !== "" }
+            Chip { text: view.pixelFormatName(view.currentFormat); visible: text !== "" }
+            Chip { text: view.enhance.name; strong: store.enhanceMode > 0; tint: view.accent }
+            Chip { visible: view.recording; text: qsTr("REC"); strong: true; tint: "#FF453A" }
+            Chip { visible: translator.enabled; text: qsTr("TRANSLATION"); strong: true; tint: view.accent2 }
+
+            Item { Layout.fillWidth: true }
+
+            PillButton { iconPath: "qrc:/icons/vp-camera.svg"; text: qsTr("Screenshot"); tip: "S"; enabled: camera.active; onClicked: view.takeScreenshot() }
+            PillButton {
+                iconPath: view.recording ? "qrc:/icons/vp-stop.svg" : "qrc:/icons/vp-record.svg"
+                keepColors: true
+                text: view.recording ? qsTr("Stop") : qsTr("Record")
+                tip: "R"
+                active: view.recording
+                tint: "#FF453A"
+                enabled: camera.active
+                onClicked: view.toggleRecording()
+            }
+            PillButton {
+                iconPath: "qrc:/icons/vp-replay.svg"
+                text: qsTr("Save the last %1 s").arg(store.replaySeconds)
+                tip: "F9"
+                visible: view.replayActive
+                enabled: view.recorderRunning && !clipper.busy
+                onClicked: view.saveReplay()
+            }
+            PillButton { iconPath: "qrc:/icons/vp-translate.svg"; text: qsTr("Translate"); tip: "T"; active: store.translateOn; tint: view.accent2; onClicked: view.toggleTranslate() }
+            Rectangle { width: 1; height: 24; color: view.hairline }
+            PillButton { iconPath: "qrc:/icons/vp-pip.svg"; tip: qsTr("Mini window (always on top)") + " (P)"; onClicked: view.toggleMini() }
+            PillButton { iconPath: "qrc:/icons/vp-sparkle.svg"; text: qsTr("Game mode"); tip: qsTr("Only the picture, controls appear on mouse move") + " (M)"; onClicked: view.toggleStudio() }
+            PillButton { iconPath: view.fullscreen ? "qrc:/icons/vp-fullscreen-exit.svg" : "qrc:/icons/vp-fullscreen.svg"; tip: (view.fullscreen ? qsTr("Window") : qsTr("Fullscreen")) + " (F11)"; onClicked: view.toggleFullscreen() }
+        }
+    }
+
+    // ---------- the picture ----------
+    Rectangle {
+        id: stage
+        x: view.studio ? view.gap + 2 : 0
+        y: view.studio ? topBar.height + view.gap : 0
+        width: view.studio ? sidebar.x - view.gap - x : view.width
+        height: view.studio ? statsRow.y - view.gap - y : view.height
+        radius: view.studio ? 14 : 0
+        color: "black"
+        border.color: view.studio ? view.hairline : "transparent"
+
+        VideoOutput {
+            id: videoOutput
+            anchors { fill: parent; margins: view.studio ? 1 : 0 }
+            fillMode: VideoOutput.PreserveAspectFit
+
+            // GPU picture enhancement (sharpening / color) rendered at screen resolution
+            layer.enabled: view.enhance.sharp > 0 || view.enhance.sat !== 1.0 || view.enhance.con !== 1.0 || store.levelsFix || view.denoiseAmount > 0
+            layer.smooth: true
+            layer.effect: ShaderEffect {
+                property real sharpness: view.enhance.sharp
+                property real saturation: view.enhance.sat
+                property real contrast: view.enhance.con
+                property real levels: store.levelsFix ? 1.0 : 0.0
+                property real denoise: view.denoiseAmount
+                property point texel: Qt.point(1.0 / Math.max(1, width), 1.0 / Math.max(1, height))
+                fragmentShader: "qrc:/shaders/capture_enhance.frag.qsb"
+            }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.LeftButton
+            cursorShape: view.uiVisible || view.studio ? Qt.ArrowCursor : Qt.BlankCursor
+            onPositionChanged: view.poke()
+            onClicked: { view.poke(); view.panelOpen = false; view.forceActiveFocus(); }
+            onDoubleClicked: view.toggleFullscreen()
+        }
+
+        // translation overlay (placed over the original text)
+        Item {
+            id: translationOverlay
+            x: videoOutput.x + videoOutput.contentRect.x
+            y: videoOutput.y + videoOutput.contentRect.y
+            width: videoOutput.contentRect.width
+            height: videoOutput.contentRect.height
+            visible: translator.enabled && translator.textEnabled
+
+            Repeater {
+                model: translator.blocks
+                delegate: Rectangle {
+                    required property var modelData
+                    readonly property real lineH: Math.max(12, modelData.lh * translationOverlay.height)
+                    x: modelData.x * translationOverlay.width - 6
+                    y: modelData.y * translationOverlay.height - 4
+                    width: Math.max(modelData.w * translationOverlay.width + 12, 90)
+                    height: Math.max(modelData.h * translationOverlay.height + 8, lineH + 8)
+                    radius: 6
+                    color: "#FA111216"
+                    border.color: Qt.rgba(view.accent2.r, view.accent2.g, view.accent2.b, 0.45)
+                    opacity: 0
+                    Component.onCompleted: opacity = 1
+                    Behavior on opacity { NumberAnimation { duration: 160 } }
+                    Text {
+                        anchors { fill: parent; leftMargin: 6; rightMargin: 6; topMargin: 2; bottomMargin: 2 }
+                        text: modelData.text
+                        color: "white"
+                        wrapMode: Text.WordWrap
+                        fontSizeMode: Text.Fit
+                        minimumPixelSize: 10
+                        font.pixelSize: Math.min(48, parent.lineH * 0.95)
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                }
+            }
+        }
+
+        // translated speech subtitles
+        Rectangle {
+            id: subtitleBar
+            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: view.studio ? 22 : (view.uiVisible ? 118 : 46) }
+            Behavior on anchors.bottomMargin { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+            visible: translator.enabled && translator.speechEnabled && (translator.subtitle !== "" || translator.listening)
+            width: Math.min(subtitleText.implicitWidth + 56, parent.width * 0.86)
+            height: subtitleText.implicitHeight + 26
+            radius: 16
+            color: "#D9000000"
+            Rectangle {
+                visible: translator.listening
+                anchors { left: parent.left; leftMargin: 18; verticalCenter: parent.verticalCenter }
+                width: 10; height: 10; radius: 5
+                color: view.accent2
+                SequentialAnimation on opacity { running: translator.listening; loops: Animation.Infinite; NumberAnimation { to: 0.2; duration: 450 } NumberAnimation { to: 1; duration: 450 } }
+            }
+            Label {
+                id: subtitleText
+                anchors.centerIn: parent
+                width: Math.min(implicitWidth, subtitleBar.parent.width * 0.86 - 56)
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                font.pixelSize: Math.max(20, Math.min(34, view.height / 34))
+                color: "white"
+                text: translator.subtitle !== "" ? translator.subtitle : qsTr("Listening...")
+                opacity: translator.subtitle !== "" ? 1 : 0.6
+            }
+        }
+
+        // empty state
+        ColumnLayout {
+            anchors.centerIn: parent
+            width: Math.min(parent.width - 80, 760)
+            spacing: 22
+            visible: !view.currentDevice
+
+            Image {
+                Layout.alignment: Qt.AlignHCenter
+                source: "qrc:/icons/capture-card.svg"
+                sourceSize: Qt.size(110, 110)
+                opacity: 0.85
+            }
+            Label {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                font.pixelSize: 32
+                font.weight: Font.DemiBold
+                text: qsTr("No capture card found")
+            }
+            Label {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                opacity: 0.7
+                font.pixelSize: 17
+                lineHeight: 1.2
+                text: qsTr("Connect the PS5 HDMI output to your capture card's HDMI IN and the card to this PC (USB 3.0 or PCIe). It appears here automatically.")
+                      + "\n\n" + qsTr("Tip: in PS5 Settings > System > HDMI, turn off \"Enable HDCP\", otherwise the card shows a black picture.")
+            }
+            Button {
+                Layout.alignment: Qt.AlignHCenter
+                text: qsTr("Back")
+                highlighted: true
+                Material.roundedScale: Material.FullScale
+                leftPadding: 36; rightPadding: 36
+                onClicked: view.close()
+            }
+        }
+    }
+
+    // ---------- studio: live statistics ----------
+    RowLayout {
+        id: statsRow
+        visible: view.studio
+        x: view.gap + 2
+        width: sidebar.x - view.gap - x
+        height: view.statsHeight
+        y: view.height - statusBar.height - view.gap - height
+        spacing: view.gap
+
+        StatsCard {
+            title: qsTr("SIGNAL")
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.preferredWidth: 3
+            ColumnLayout {
+                anchors.fill: parent
+                spacing: 3
+                StatRow { label: qsTr("Input"); value: stats.resolution.width > 0 ? stats.resolution.width + "×" + stats.resolution.height + " · " + stats.fps.toFixed(1) + " fps" : "—" }
+                StatRow { label: qsTr("Mode"); value: view.modeLabel(view.currentFormat).replace("  ·  ", " · ") + " · " + view.pixelFormatName(view.currentFormat) }
+                StatRow { label: qsTr("Display"); value: view.screenW + "×" + view.screenH + (isFinite(Screen.refreshRate) && Screen.refreshRate > 0 ? " · " + Math.round(Screen.refreshRate) + " Hz" : "") }
+                StatRow { label: qsTr("Audio"); value: monitor.running ? qsTr("%1 ms latency").arg(monitor.latencyMs) + (store.audioDelayMs > 0 ? " · +" + store.audioDelayMs + " ms" : "") : qsTr("off") }
+                StatRow {
+                    label: qsTr("Status")
+                    value: view.recording ? qsTr("Recording") : (view.replayActive ? qsTr("Replay %1 s").arg(store.replaySeconds) : (camera.active ? qsTr("Live") : "—"))
+                    valueColor: view.recording ? "#FF453A" : (camera.active ? "#30D158" : "#E6E8EE")
+                }
+                Item { Layout.fillHeight: true }
+            }
+        }
+
+        StatsCard {
+            title: qsTr("TIMING")
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.preferredWidth: 4
+            ColumnLayout {
+                anchors.fill: parent
+                spacing: 7
+                MeterRow { label: qsTr("Frame time"); value: stats.frameTimeMs; maximum: 50; valueText: stats.frameTimeMs.toFixed(1) + " ms" }
+                MeterRow { label: qsTr("Jitter"); value: stats.jitterMs; maximum: 8; valueText: stats.jitterMs.toFixed(2) + " ms"; tint: stats.jitterMs > 4 ? "#FF9F0A" : "#30D158" }
+                MeterRow { label: qsTr("Display rate"); value: stats.renderFps; maximum: isFinite(Screen.refreshRate) ? Math.max(60, Screen.refreshRate) : 60; valueText: stats.renderFps.toFixed(0) + " fps"; tint: "#64D2FF" }
+                MeterRow { label: qsTr("Audio latency"); value: monitor.running ? monitor.latencyMs : 0; maximum: 200; valueText: monitor.running ? monitor.latencyMs + " ms" : "—"; tint: "#BF5AF2" }
+                MeterRow { label: qsTr("Translation"); value: translator.enabled ? translator.lastLatencyMs : 0; maximum: 3000; valueText: translator.enabled && translator.lastLatencyMs > 0 ? translator.lastLatencyMs + " ms" : "—"; tint: view.accent2 }
+                Item { Layout.fillHeight: true }
+            }
+        }
+
+        StatsCard {
+            title: qsTr("FRAME PACING")
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.preferredWidth: 5
+            RowLayout {
+                anchors.fill: parent
+                spacing: 12
+                Canvas {
+                    id: pacing
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    property var values: stats.history
+                    onValuesChanged: requestPaint()
+                    onWidthChanged: requestPaint()
+                    onPaint: {
+                        const ctx = getContext("2d");
+                        ctx.reset();
+                        const v = values || [];
+                        const w = width, h = height;
+                        const target = stats.frameTimeMs > 0 ? stats.frameTimeMs : 16.7;
+                        const top = Math.max(target * 2.2, 10);
+                        // grid + target line
+                        ctx.strokeStyle = "#24262D";
+                        ctx.lineWidth = 1;
+                        for (let g = 1; g < 4; g++) { const gy = Math.round(h * g / 4) + 0.5; ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke(); }
+                        const ty = h - (target / top) * h;
+                        ctx.setLineDash([4, 4]);
+                        ctx.strokeStyle = "#5A5D66";
+                        ctx.beginPath(); ctx.moveTo(0, ty); ctx.lineTo(w, ty); ctx.stroke();
+                        ctx.setLineDash([]);
+                        if (v.length < 2)
+                            return;
+                        const step = w / (v.length - 1);
+                        const grad = ctx.createLinearGradient(0, 0, 0, h);
+                        grad.addColorStop(0, Qt.rgba(view.accent.r, view.accent.g, view.accent.b, 0.35));
+                        grad.addColorStop(1, Qt.rgba(view.accent.r, view.accent.g, view.accent.b, 0.0));
+                        ctx.beginPath();
+                        ctx.moveTo(0, h);
+                        for (let i = 0; i < v.length; i++)
+                            ctx.lineTo(i * step, h - Math.min(1, v[i] / top) * h);
+                        ctx.lineTo(w, h);
+                        ctx.closePath();
+                        ctx.fillStyle = grad;
+                        ctx.fill();
+                        ctx.beginPath();
+                        for (let i = 0; i < v.length; i++) {
+                            const py = h - Math.min(1, v[i] / top) * h;
+                            if (i === 0) ctx.moveTo(0, py); else ctx.lineTo(i * step, py);
+                        }
+                        ctx.strokeStyle = view.accent;
+                        ctx.lineWidth = 1.6;
+                        ctx.stroke();
+                        // spikes (dropped / late frames)
+                        ctx.fillStyle = "#FF453A";
+                        for (let i = 0; i < v.length; i++)
+                            if (v[i] > target * 1.6)
+                                ctx.fillRect(i * step - 1, 0, 2, 4);
+                    }
+                    Label {
+                        anchors { right: parent.right; top: parent.top }
+                        text: qsTr("target %1 ms").arg((stats.frameTimeMs > 0 ? stats.frameTimeMs : 16.7).toFixed(1))
+                        font.pixelSize: 10; opacity: 0.45
+                    }
+                }
+                RingGauge {
+                    Layout.alignment: Qt.AlignVCenter
+                    label: qsTr("Input FPS")
+                    valueText: stats.fps.toFixed(0)
+                    value: view.currentFormat ? stats.fps / Math.max(1, view.fps(view.currentFormat)) : 0
+                    tint: view.accent
+                }
+                RingGauge {
+                    Layout.alignment: Qt.AlignVCenter
+                    label: qsTr("Display FPS")
+                    valueText: stats.renderFps.toFixed(0)
+                    value: stats.renderFps / (isFinite(Screen.refreshRate) ? Math.max(30, Screen.refreshRate) : 60)
+                    tint: "#64D2FF"
+                }
+                RingGauge {
+                    Layout.alignment: Qt.AlignVCenter
+                    label: qsTr("Dropped (10 s)")
+                    valueText: stats.droppedFrames
+                    value: Math.min(1, stats.droppedFrames / 30)
+                    tint: stats.droppedFrames > 5 ? "#FF453A" : "#30D158"
                 }
             }
         }
     }
 
-    // ---------- translated speech subtitles ----------
+    // ---------- studio: status bar ----------
     Rectangle {
-        id: subtitleBar
-        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: view.uiVisible ? 118 : 46 }
-        Behavior on anchors.bottomMargin { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-        visible: translator.enabled && translator.speechEnabled && (translator.subtitle !== "" || translator.listening)
-        width: Math.min(subtitleText.implicitWidth + 56, parent.width * 0.86)
-        height: subtitleText.implicitHeight + 26
+        id: statusBar
+        visible: view.studio
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: view.studio ? 30 : 0
+        color: view.surfaceColor
+        Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top } height: 1; color: view.hairline }
+        RowLayout {
+            anchors { fill: parent; leftMargin: 16; rightMargin: 16 }
+            spacing: 10
+            Rectangle { width: 7; height: 7; radius: 4; color: camera.active ? "#30D158" : "#8E8E93" }
+            Label {
+                font.pixelSize: 12
+                opacity: 0.7
+                text: (camera.active ? qsTr("Live") : qsTr("Stopped"))
+                      + "  ·  " + qsTr("Input") + " " + (stats.resolution.width > 0 ? stats.resolution.width + "×" + stats.resolution.height : "—")
+                      + "  |  " + qsTr("Output") + " " + Math.round(videoOutput.contentRect.width * Screen.devicePixelRatio) + "×" + Math.round(videoOutput.contentRect.height * Screen.devicePixelRatio)
+                      + (view.lastClip !== "" ? "  ·  " + qsTr("Last clip saved") : "")
+            }
+            Item { Layout.fillWidth: true }
+            Label {
+                font.pixelSize: 12
+                opacity: 0.45
+                text: "S · R · F9 · T · E · P · M · F11"
+            }
+            Label { font.pixelSize: 12; opacity: 0.45; text: Qt.application.name + " " + Qt.application.version }
+        }
+    }
+
+    // ---------- side panel (docked in studio mode, sliding in game mode) ----------
+    Rectangle {
+        id: sidebar
+        width: view.studio ? view.sideWidth : Math.min(440, view.width - 40)
+        x: view.studio ? view.width - width - view.gap - 2 : (view.panelOpen && !view.mini ? view.width - width - 20 : view.width + 10)
+        y: view.studio ? topBar.height + view.gap : 20
+        height: view.studio ? view.height - y - statusBar.height - view.gap : view.height - 140
+        Behavior on x { enabled: !view.studio; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+        visible: view.studio || x < view.width
         radius: 16
-        color: "#D9000000"
-        Rectangle {
-            visible: translator.listening
-            anchors { left: parent.left; leftMargin: 18; verticalCenter: parent.verticalCenter }
-            width: 10; height: 10; radius: 5
-            color: view.accent
-            SequentialAnimation on opacity { running: translator.listening; loops: Animation.Infinite; NumberAnimation { to: 0.2; duration: 450 } NumberAnimation { to: 1; duration: 450 } }
-        }
-        Label {
-            id: subtitleText
-            anchors.centerIn: parent
-            width: Math.min(implicitWidth, subtitleBar.parent.width * 0.86 - 56)
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
-            font.pixelSize: Math.max(20, Math.min(34, view.height / 34))
-            color: "white"
-            text: translator.subtitle !== "" ? translator.subtitle : qsTr("Listening...")
-            opacity: translator.subtitle !== "" ? 1 : 0.6
+        color: view.studio ? view.surfaceColor : view.panelColor
+        border.color: view.hairline
+
+        MouseArea { anchors.fill: parent; hoverEnabled: true; onPositionChanged: { view.poke(); hideTimer.stop(); } } // keep clicks off the video
+
+        ColumnLayout {
+            anchors { fill: parent; margins: 14 }
+            spacing: 12
+
+            // tabs
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 38
+                radius: 10
+                color: "#111216"
+                border.color: view.hairline
+                RowLayout {
+                    anchors { fill: parent; margins: 3 }
+                    spacing: 3
+                    Repeater {
+                        model: [qsTr("Picture"), qsTr("Audio"), qsTr("Recording"), qsTr("Translate"), qsTr("Source")]
+                        delegate: AbstractButton {
+                            id: tabBtn
+                            required property string modelData
+                            required property int index
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            focusPolicy: Qt.NoFocus
+                            hoverEnabled: true
+                            onClicked: store.sideTab = index
+                            background: Rectangle {
+                                radius: 8
+                                color: store.sideTab === tabBtn.index ? "#26272E" : (tabBtn.hovered ? "#1B1C21" : "transparent")
+                                border.color: store.sideTab === tabBtn.index ? view.hairline : "transparent"
+                            }
+                            contentItem: Label {
+                                text: tabBtn.modelData
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                                font.pixelSize: 12
+                                font.weight: store.sideTab === tabBtn.index ? Font.DemiBold : Font.Normal
+                                color: store.sideTab === tabBtn.index ? "white" : "#9A9DA6"
+                                elide: Text.ElideRight
+                            }
+                        }
+                    }
+                }
+            }
+
+            // processing pipeline
+            Flow {
+                Layout.fillWidth: true
+                spacing: 6
+                Repeater {
+                    model: view.pipeline
+                    delegate: Row {
+                        required property var modelData
+                        required property int index
+                        spacing: 6
+                        Label { visible: index > 0; text: "›"; opacity: 0.35; font.pixelSize: 14; anchors.verticalCenter: parent.verticalCenter }
+                        Chip { text: modelData.text; strong: modelData.strong; tint: view.accent }
+                    }
+                }
+            }
+
+            Flickable {
+                id: sideFlick
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                contentHeight: sideCol.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+                ColumnLayout {
+                    id: sideCol
+                    width: sideFlick.width - 6
+                    spacing: 10
+
+                    // ===== Picture =====
+                    ColumnLayout {
+                        visible: store.sideTab === 0
+                        Layout.fillWidth: true
+                        spacing: 10
+                        SettingCard {
+                            iconPath: "qrc:/icons/vp-sparkle.svg"
+                            title: qsTr("PICTURE (GPU)")
+                            subtitle: view.enhance.hint
+                            GridLayout {
+                                Layout.fillWidth: true
+                                columns: 2
+                                rowSpacing: 6
+                                columnSpacing: 6
+                                Repeater {
+                                    model: view.enhanceModes
+                                    delegate: Rectangle {
+                                        required property var modelData
+                                        required property int index
+                                        Layout.fillWidth: true
+                                        implicitHeight: 40
+                                        radius: 9
+                                        color: store.enhanceMode === index ? Qt.rgba(view.accent.r, view.accent.g, view.accent.b, 0.14) : (modeHover.hovered ? "#26272E" : "#1F2026")
+                                        border.color: store.enhanceMode === index ? view.accent : view.hairline
+                                        HoverHandler { id: modeHover }
+                                        TapHandler { onTapped: store.enhanceMode = index }
+                                        Label {
+                                            anchors.centerIn: parent
+                                            text: modelData.name
+                                            font.pixelSize: 13
+                                            font.weight: Font.DemiBold
+                                            color: store.enhanceMode === index ? view.accent : "white"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        SettingCard {
+                            iconPath: "qrc:/icons/vp-tune.svg"
+                            tint: "#64D2FF"
+                            title: qsTr("Fix washed-out colors")
+                            subtitle: qsTr("Turn on if blacks look grey (limited RGB range). Or set PS5 Video Output > RGB Range to match.")
+                            switchable: true
+                            checked: store.levelsFix
+                            onToggled: (on) => store.levelsFix = on
+                        }
+                        SettingCard {
+                            iconPath: "qrc:/icons/vp-sparkle.svg"
+                            tint: "#BF5AF2"
+                            title: qsTr("Compression noise reduction")
+                            subtitle: view.isMjpeg ? qsTr("This mode is MJPEG compressed: noise reduction helps.") : qsTr("This mode is uncompressed: not needed.")
+                            CompactCombo {
+                                Layout.fillWidth: true
+                                focusPolicy: Qt.NoFocus
+                                model: [qsTr("Off"), qsTr("Auto"), qsTr("On")]
+                                currentIndex: store.denoiseMode
+                                onActivated: (i) => store.denoiseMode = i
+                            }
+                        }
+                    }
+
+                    // ===== Audio =====
+                    ColumnLayout {
+                        visible: store.sideTab === 1
+                        Layout.fillWidth: true
+                        spacing: 10
+                        SettingCard {
+                            iconPath: "qrc:/icons/vp-volume.svg"
+                            tint: "#30D158"
+                            title: qsTr("AUDIO")
+                            subtitle: monitor.running ? qsTr("Current audio latency: ~%1 ms.").arg(monitor.latencyMs) : ""
+                            CompactCombo {
+                                Layout.fillWidth: true
+                                focusPolicy: Qt.NoFocus
+                                model: [qsTr("No audio")].concat(view.audioInputs.map(a => a.description))
+                                currentIndex: view.currentAudio ? view.indexOfDevice(view.audioInputs, view.currentAudio) + 1 : 0
+                                onActivated: (i) => store.audioDeviceId = (i === 0 ? "__none__" : view.deviceId(view.audioInputs[i - 1]))
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                enabled: view.currentAudio !== null
+                                IconImage { source: "qrc:/icons/vp-volume.svg"; sourceSize: Qt.size(20, 20); width: 20; height: 20; color: "#C8CAD0" }
+                                Slider {
+                                    Layout.fillWidth: true
+                                    from: 0; to: 1
+                                    value: store.volume
+                                    focusPolicy: Qt.NoFocus
+                                    onMoved: store.volume = value
+                                }
+                                Label { text: Math.round(store.volume * 100) + "%"; opacity: 0.7; Layout.preferredWidth: 40 }
+                            }
+                        }
+                        SettingCard {
+                            iconPath: "qrc:/icons/vp-tune.svg"
+                            tint: "#BF5AF2"
+                            title: qsTr("Lip sync: delay audio by %1 ms").arg(store.audioDelayMs)
+                            subtitle: qsTr("If the sound comes before the picture, increase the delay until it matches.")
+                            Slider {
+                                Layout.fillWidth: true
+                                enabled: view.currentAudio !== null
+                                from: 0; to: 300; stepSize: 10
+                                value: store.audioDelayMs
+                                focusPolicy: Qt.NoFocus
+                                onMoved: store.audioDelayMs = Math.round(value)
+                            }
+                        }
+                    }
+
+                    // ===== Recording =====
+                    ColumnLayout {
+                        visible: store.sideTab === 2
+                        Layout.fillWidth: true
+                        spacing: 10
+                        SettingCard {
+                            iconPath: "qrc:/icons/vp-replay.svg"
+                            tint: view.accent
+                            title: qsTr("Instant Replay")
+                            subtitle: qsTr("Keeps the last moments in the background; save them any time with F9. Uses the graphics card's video encoder continuously.")
+                            switchable: true
+                            checked: store.replayEnabled
+                            onToggled: (on) => store.replayEnabled = on
+                            OptionRow {
+                                visible: store.replayEnabled
+                                label: qsTr("Replay length")
+                                CompactCombo {
+                                    width: 150
+                                    focusPolicy: Qt.NoFocus
+                                    readonly property var values: [30, 60, 120]
+                                    model: [qsTr("30 seconds"), qsTr("1 minute"), qsTr("2 minutes")]
+                                    currentIndex: Math.max(0, values.indexOf(store.replaySeconds))
+                                    onActivated: (i) => store.replaySeconds = values[i]
+                                }
+                            }
+                        }
+                        SettingCard {
+                            iconPath: "qrc:/icons/vp-record.svg"
+                            tint: "#FF453A"
+                            title: qsTr("RECORDING & INSTANT REPLAY")
+                            subtitle: qsTr("Recordings and replays are saved to your Videos folder. The graphics card's hardware encoder (NVENC on NVIDIA) is used automatically when available.")
+                            OptionRow {
+                                label: qsTr("Video codec")
+                                CompactCombo {
+                                    width: 190
+                                    focusPolicy: Qt.NoFocus
+                                    enabled: !view.recording
+                                    model: [qsTr("H.264 (most compatible)"), qsTr("HEVC (half the size)"), qsTr("AV1 (RTX 40, most efficient)")]
+                                    currentIndex: store.recCodec
+                                    onActivated: (i) => store.recCodec = i
+                                }
+                            }
+                            OptionRow {
+                                label: qsTr("Recording quality")
+                                CompactCombo {
+                                    width: 190
+                                    focusPolicy: Qt.NoFocus
+                                    enabled: !view.recording
+                                    readonly property var values: [20, 40, 80]
+                                    model: [qsTr("Good (20 Mbps)"), qsTr("High (40 Mbps)"), qsTr("Maximum (80 Mbps)")]
+                                    currentIndex: Math.max(0, values.indexOf(store.recBitrateMbps))
+                                    onActivated: (i) => store.recBitrateMbps = values[i]
+                                }
+                            }
+                            Button {
+                                visible: view.lastClip !== ""
+                                flat: true
+                                icon.source: "qrc:/icons/vp-folder.svg"
+                                text: qsTr("Show last recording")
+                                focusPolicy: Qt.NoFocus
+                                onClicked: clipper.showInFolder(view.lastClip)
+                            }
+                        }
+                    }
+
+                    // ===== Translation =====
+                    ColumnLayout {
+                        visible: store.sideTab === 3
+                        Layout.fillWidth: true
+                        spacing: 10
+                        SettingCard {
+                            iconPath: "qrc:/icons/vp-translate.svg"
+                            tint: view.accent2
+                            title: qsTr("Translate to Turkish")
+                            subtitle: qsTr("Reads the text on the screen and the spoken dialogue and shows them in Turkish. Shortcut: T")
+                            switchable: true
+                            checked: store.translateOn
+                            onToggled: (on) => { if (on !== store.translateOn) view.toggleTranslate(); }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Label { text: qsTr("Text on the screen"); font.pixelSize: 13; Layout.fillWidth: true }
+                                Switch { checked: translator.textEnabled; focusPolicy: Qt.NoFocus; onToggled: translator.textEnabled = checked }
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Label { text: qsTr("Spoken dialogue (subtitles)"); font.pixelSize: 13; Layout.fillWidth: true }
+                                Switch { checked: translator.speechEnabled; enabled: translator.speechCompiled; focusPolicy: Qt.NoFocus; onToggled: translator.speechEnabled = checked }
+                            }
+                        }
+                        SettingCard {
+                            iconPath: "qrc:/icons/vp-sparkle.svg"
+                            tint: "#64D2FF"
+                            title: qsTr("Translator")
+                            subtitle: translator.engine === 0
+                                      ? qsTr("Runs on this PC, no internet needed after the download. Good for menus and descriptions; wording can be literal.")
+                                      : qsTr("Understands context and game terms and gives natural Turkish. Needs internet; the AI service charges a small amount per use.")
+                            CompactCombo {
+                                Layout.fillWidth: true
+                                focusPolicy: Qt.NoFocus
+                                model: [qsTr("Offline (free)"), qsTr("Claude (API key)"), qsTr("OpenAI or compatible (API key)")]
+                                currentIndex: translator.engine
+                                onActivated: (i) => translator.engine = i
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                visible: translator.engine !== 0
+                                spacing: 6
+                                CompactField {
+                                    Layout.fillWidth: true
+                                    placeholderText: translator.engine === 1 ? qsTr("Claude API key (sk-ant-...)") : qsTr("API key")
+                                    echoMode: TextInput.Password
+                                    text: translator.apiKey
+                                    onEditingFinished: translator.apiKey = text
+                                }
+                                CompactField {
+                                    Layout.fillWidth: true
+                                    placeholderText: qsTr("Model (default: %1)").arg(translator.engine === 1 ? "claude-haiku-5-5" : "gpt-4.1-mini")
+                                    text: translator.apiModel
+                                    onEditingFinished: translator.apiModel = text
+                                }
+                                CompactField {
+                                    Layout.fillWidth: true
+                                    visible: translator.engine === 2
+                                    placeholderText: qsTr("Server address (default: https://api.openai.com/v1)")
+                                    text: translator.apiBaseUrl
+                                    onEditingFinished: translator.apiBaseUrl = text
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.Wrap
+                                    font.pixelSize: 11
+                                    opacity: 0.55
+                                    text: qsTr("The key is stored only on this PC. Speech is still recognised on this PC; only the text is sent for translation.")
+                                }
+                            }
+                            CompactField {
+                                Layout.fillWidth: true
+                                placeholderText: qsTr("Game name (optional, e.g. Gran Turismo 7)")
+                                text: translator.gameName
+                                onEditingFinished: translator.gameName = text
+                            }
+                        }
+                        SettingCard {
+                            iconPath: "qrc:/icons/vp-update.svg"
+                            tint: "#30D158"
+                            title: qsTr("AI models")
+                            subtitle: qsTr("Text recognition: %1").arg(translator.ocrAvailable ? translator.ocrInfo : qsTr("not available"))
+                                      + (translator.lastLatencyMs > 0 ? "  ·  " + qsTr("last translation %1 ms").arg(translator.lastLatencyMs) : "")
+                            Label {
+                                visible: translator.engine === 0
+                                text: (translator.textModelReady ? "✓  " : "•  ") + qsTr("Translation model (about 240 MB)")
+                                color: translator.textModelReady ? "#30D158" : "white"
+                                font.pixelSize: 13
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                text: (translator.speechModelReady ? "✓  " : "•  ") + qsTr("Speech model (about 190 MB)")
+                                      + (translator.speechModelReady && translator.speechDevice !== "" ? "  ·  " + translator.speechDevice : "")
+                                color: translator.speechModelReady ? "#30D158" : "white"
+                                font.pixelSize: 13
+                                elide: Text.ElideRight
+                            }
+                            ProgressBar {
+                                Layout.fillWidth: true
+                                visible: translator.downloading
+                                value: translator.downloadProgress
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                visible: translator.downloadText !== ""
+                                wrapMode: Text.Wrap
+                                font.pixelSize: 12
+                                opacity: 0.7
+                                text: translator.downloadText + (translator.downloading ? "  " + Math.round(translator.downloadProgress * 100) + "%" : "")
+                            }
+                            RowLayout {
+                                spacing: 8
+                                Button {
+                                    visible: !translator.downloading && ((translator.engine === 0 && !translator.textModelReady) || !translator.speechModelReady)
+                                    text: qsTr("Download models")
+                                    highlighted: true
+                                    focusPolicy: Qt.NoFocus
+                                    Material.roundedScale: Material.FullScale
+                                    onClicked: translator.downloadModels(translator.engine === 0, true)
+                                }
+                                Button {
+                                    visible: translator.downloading
+                                    text: qsTr("Cancel")
+                                    flat: true
+                                    focusPolicy: Qt.NoFocus
+                                    onClicked: translator.cancelDownload()
+                                }
+                            }
+                            Button {
+                                visible: Qt.platform.os === "windows" && !translator.ocrEnglish
+                                flat: true
+                                text: qsTr("Install English text recognition (Windows)")
+                                focusPolicy: Qt.NoFocus
+                                onClicked: translator.installEnglishOcr()
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                visible: translator.errorString !== "" || translator.status !== ""
+                                wrapMode: Text.Wrap
+                                font.pixelSize: 12
+                                color: translator.errorString !== "" ? "#FF9F0A" : "white"
+                                text: translator.errorString !== "" ? translator.errorString : translator.status
+                            }
+                        }
+                    }
+
+                    // ===== Source =====
+                    ColumnLayout {
+                        visible: store.sideTab === 4
+                        Layout.fillWidth: true
+                        spacing: 10
+                        SettingCard {
+                            iconPath: "qrc:/icons/vp-camera.svg"
+                            tint: view.accent
+                            title: qsTr("SOURCE")
+                            subtitle: view.currentDevice ? view.currentDevice.description : ""
+                            CompactCombo {
+                                Layout.fillWidth: true
+                                focusPolicy: Qt.NoFocus
+                                model: view.videoInputs.map(d => d.description)
+                                currentIndex: view.indexOfDevice(view.videoInputs, view.currentDevice)
+                                onActivated: (i) => { store.videoDeviceId = view.deviceId(view.videoInputs[i]); store.formatKey = "auto"; store.audioDeviceId = "__auto__"; }
+                            }
+                        }
+                        SettingCard {
+                            iconPath: "qrc:/icons/vp-tune.svg"
+                            tint: "#64D2FF"
+                            title: qsTr("QUALITY")
+                            subtitle: qsTr("Auto matches your screen (%1 × %2) so the picture is shown 1:1 without scaling, at the card's highest frame rate.").arg(view.screenW).arg(view.screenH)
+                            CompactCombo {
+                                id: modeBox
+                                Layout.fillWidth: true
+                                focusPolicy: Qt.NoFocus
+                                model: [qsTr("Auto: %1").arg(view.modeLabel(view.autoFormat))].concat(view.modes.map(f => view.modeLabel(f)))
+                                currentIndex: {
+                                    if (store.formatKey === "auto")
+                                        return 0;
+                                    for (let i = 0; i < view.modes.length; i++)
+                                        if (view.modeKey(view.modes[i]) === store.formatKey)
+                                            return i + 1;
+                                    return 0;
+                                }
+                                onActivated: (i) => store.formatKey = (i === 0 ? "auto" : view.modeKey(view.modes[i - 1]))
+                            }
+                        }
+                        SettingCard {
+                            iconPath: "qrc:/icons/vp-fullscreen.svg"
+                            tint: "#BF5AF2"
+                            title: qsTr("Studio layout")
+                            subtitle: qsTr("Preview, settings and live statistics side by side. Turn off for the clean full-picture game mode (M).")
+                            switchable: true
+                            checked: store.studioMode
+                            onToggled: (on) => store.studioMode = on
+                        }
+                        SettingCard {
+                            title: qsTr("SHORTCUTS")
+                            Label {
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                font.pixelSize: 12
+                                opacity: 0.6
+                                lineHeight: 1.3
+                                text: qsTr("F11 fullscreen · S screenshot · R record · F9 save replay · T translate · E picture mode · P mini window · M studio / game mode · Tab settings · H hide · Esc back")
+                            }
+                        }
+                    }
+                    Item { implicitHeight: 4 }
+                }
+            }
         }
     }
 
-    // ---------- empty state ----------
-    ColumnLayout {
-        anchors.centerIn: parent
-        width: Math.min(parent.width - 80, 760)
-        spacing: 22
-        visible: !view.currentDevice
-
-        Image {
-            Layout.alignment: Qt.AlignHCenter
-            source: "qrc:/icons/capture-card.svg"
-            sourceSize: Qt.size(110, 110)
-            opacity: 0.85
-        }
-        Label {
-            Layout.fillWidth: true
-            horizontalAlignment: Text.AlignHCenter
-            font.pixelSize: 32
-            font.weight: Font.DemiBold
-            text: qsTr("No capture card found")
-        }
-        Label {
-            Layout.fillWidth: true
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
-            opacity: 0.7
-            font.pixelSize: 17
-            lineHeight: 1.2
-            text: qsTr("Connect the PS5 HDMI output to your capture card's HDMI IN and the card to this PC (USB 3.0 or PCIe). It appears here automatically.")
-                  + "\n\n" + qsTr("Tip: in PS5 Settings > System > HDMI, turn off \"Enable HDCP\", otherwise the card shows a black picture.")
-        }
-        Button {
-            Layout.alignment: Qt.AlignHCenter
-            text: qsTr("Back")
-            highlighted: true
-            Material.roundedScale: Material.FullScale
-            leftPadding: 36; rightPadding: 36
-            onClicked: view.close()
-        }
-    }
-
-    // ---------- top-left live chip ----------
+    // ---------- game mode: top-left live chip ----------
     Rectangle {
         anchors { left: parent.left; top: parent.top; margins: 22 }
-        visible: camera.active && !view.mini
+        visible: camera.active && !view.mini && !view.studio
         opacity: view.uiVisible ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 250 } }
         radius: height / 2
@@ -793,7 +1797,7 @@ Rectangle {
             Label { text: "·"; opacity: 0.5 }
             Label { text: view.enhance.name; font.pixelSize: 14; color: view.accent }
             Label { text: "·"; opacity: 0.5; visible: translator.enabled }
-            Label { visible: translator.enabled; text: qsTr("TRANSLATION"); font.pixelSize: 14; font.bold: true; color: view.accent }
+            Label { visible: translator.enabled; text: qsTr("TRANSLATION"); font.pixelSize: 14; font.bold: true; color: view.accent2 }
             Label { text: "·"; opacity: 0.5; visible: view.replayActive }
             Label {
                 visible: view.replayActive
@@ -804,30 +1808,10 @@ Rectangle {
         }
     }
 
-    // ---------- bottom floating control bar ----------
-    component BarButton: ToolButton {
-        id: bb
-        property string iconPath
-        property string tip
-        property bool active: false
-        property bool keepColors: false   // multi-colour icons (record / stop)
-        implicitWidth: 56; implicitHeight: 56
-        focusPolicy: Qt.NoFocus
-        icon.source: iconPath
-        icon.width: 26; icon.height: 26
-        icon.color: keepColors ? "transparent" : (active ? view.accent : "white")
-        background: Rectangle {
-            radius: width / 2
-            color: bb.down ? "#40FFFFFF" : (bb.hovered || bb.active ? "#24FFFFFF" : "transparent")
-            Behavior on color { ColorAnimation { duration: 120 } }
-        }
-        ToolTip.visible: hovered && tip !== ""
-        ToolTip.delay: 300
-        ToolTip.text: tip
-    }
-
+    // ---------- game mode: floating control bar ----------
     Rectangle {
         id: controlBar
+        visible: !view.studio
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: view.uiVisible ? (view.mini ? 12 : 28) : -height }
         Behavior on anchors.bottomMargin { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
         height: 72
@@ -865,421 +1849,15 @@ Rectangle {
             BarButton { iconPath: "qrc:/icons/vp-sparkle.svg"; tip: qsTr("Picture: %1").arg(view.enhance.name) + " (E)"; active: store.enhanceMode > 0; visible: view.currentDevice !== null; onClicked: view.cycleEnhance() }
             BarButton { iconPath: "qrc:/icons/vp-tune.svg"; tip: qsTr("Settings") + " (Tab)"; active: view.panelOpen; visible: view.currentDevice !== null && !view.mini; onClicked: view.panelOpen = !view.panelOpen }
             BarButton { iconPath: "qrc:/icons/vp-pip.svg"; tip: (view.mini ? qsTr("Normal window") : qsTr("Mini window (always on top)")) + " (P)"; active: view.mini; visible: view.currentDevice !== null; onClicked: view.toggleMini() }
+            BarButton { iconPath: "qrc:/icons/vp-studio.svg"; tip: qsTr("Studio layout") + " (M)"; visible: view.currentDevice !== null && !view.mini; onClicked: view.toggleStudio() }
             BarButton { iconPath: view.fullscreen ? "qrc:/icons/vp-fullscreen-exit.svg" : "qrc:/icons/vp-fullscreen.svg"; tip: (view.fullscreen ? qsTr("Window") : qsTr("Fullscreen")) + " (F11)"; onClicked: view.toggleFullscreen() }
-        }
-    }
-
-    // ---------- side settings panel ----------
-    component SectionTitle: Label {
-        font.pixelSize: 13
-        font.bold: true
-        font.letterSpacing: 1.2
-        opacity: 0.55
-        Layout.topMargin: 14
-    }
-
-    Rectangle {
-        id: panel
-        width: Math.min(440, parent.width - 40)
-        anchors { top: parent.top; bottom: parent.bottom; topMargin: 20; bottomMargin: 120 }
-        x: view.panelOpen && !view.mini ? parent.width - width - 20 : parent.width + 10
-        Behavior on x { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-        visible: x < parent.width
-        radius: 24
-        color: view.panelColor
-        border.color: view.hairline
-
-        MouseArea { anchors.fill: parent; hoverEnabled: true; onPositionChanged: { view.poke(); hideTimer.stop(); } } // keep clicks off the video
-
-        Flickable {
-            anchors { fill: parent; margins: 24 }
-            contentHeight: panelCol.implicitHeight
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-
-            ColumnLayout {
-                id: panelCol
-                width: parent.width
-                spacing: 8
-
-                Label { text: qsTr("Capture settings"); font.pixelSize: 22; font.weight: Font.DemiBold }
-
-                SectionTitle { text: qsTr("SOURCE") }
-                ComboBox {
-                    Layout.fillWidth: true
-                    focusPolicy: Qt.NoFocus
-                    model: view.videoInputs.map(d => d.description)
-                    currentIndex: view.indexOfDevice(view.videoInputs, view.currentDevice)
-                    onActivated: (i) => { store.videoDeviceId = view.deviceId(view.videoInputs[i]); store.formatKey = "auto"; store.audioDeviceId = "__auto__"; }
-                }
-
-                SectionTitle { text: qsTr("QUALITY") }
-                ComboBox {
-                    id: modeBox
-                    Layout.fillWidth: true
-                    focusPolicy: Qt.NoFocus
-                    model: [qsTr("Auto: %1").arg(view.modeLabel(view.autoFormat))].concat(view.modes.map(f => view.modeLabel(f)))
-                    currentIndex: {
-                        if (store.formatKey === "auto")
-                            return 0;
-                        for (let i = 0; i < view.modes.length; i++)
-                            if (view.modeKey(view.modes[i]) === store.formatKey)
-                                return i + 1;
-                        return 0;
-                    }
-                    onActivated: (i) => store.formatKey = (i === 0 ? "auto" : view.modeKey(view.modes[i - 1]))
-                }
-                Label {
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    font.pixelSize: 13
-                    opacity: 0.6
-                    text: qsTr("Auto matches your screen (%1 × %2) so the picture is shown 1:1 without scaling, at the card's highest frame rate.").arg(view.screenW).arg(view.screenH)
-                }
-
-                SectionTitle { text: qsTr("PICTURE (GPU)") }
-                GridLayout {
-                    Layout.fillWidth: true
-                    columns: 2
-                    rowSpacing: 8
-                    columnSpacing: 8
-                    Repeater {
-                        model: view.enhanceModes
-                        delegate: Rectangle {
-                            required property var modelData
-                            required property int index
-                            Layout.fillWidth: true
-                            implicitHeight: 64
-                            radius: 14
-                            color: store.enhanceMode === index ? "#1F2FD8FF" : (modeHover.hovered ? "#14FFFFFF" : "#0AFFFFFF")
-                            border.color: store.enhanceMode === index ? view.accent : view.hairline
-                            border.width: store.enhanceMode === index ? 2 : 1
-                            HoverHandler { id: modeHover }
-                            TapHandler { onTapped: store.enhanceMode = index }
-                            ColumnLayout {
-                                anchors { fill: parent; margins: 10 }
-                                spacing: 2
-                                Label { text: modelData.name; font.pixelSize: 15; font.weight: Font.DemiBold; color: store.enhanceMode === index ? view.accent : "white" }
-                                Label { Layout.fillWidth: true; text: modelData.hint; font.pixelSize: 11; opacity: 0.6; elide: Text.ElideRight }
-                            }
-                        }
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.topMargin: 6
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 0
-                        Label { text: qsTr("Fix washed-out colors"); font.pixelSize: 15 }
-                        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Turn on if blacks look grey (limited RGB range). Or set PS5 Video Output > RGB Range to match."); font.pixelSize: 12; opacity: 0.6 }
-                    }
-                    Switch { checked: store.levelsFix; focusPolicy: Qt.NoFocus; onToggled: store.levelsFix = checked }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 0
-                        Label { text: qsTr("Compression noise reduction"); font.pixelSize: 15 }
-                        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: view.isMjpeg ? qsTr("This mode is MJPEG compressed: noise reduction helps.") : qsTr("This mode is uncompressed: not needed."); font.pixelSize: 12; opacity: 0.6 }
-                    }
-                    ComboBox {
-                        Layout.preferredWidth: 150
-                        focusPolicy: Qt.NoFocus
-                        model: [qsTr("Off"), qsTr("Auto"), qsTr("On")]
-                        currentIndex: store.denoiseMode
-                        onActivated: (i) => store.denoiseMode = i
-                    }
-                }
-
-                SectionTitle { text: qsTr("AUDIO") }
-                ComboBox {
-                    Layout.fillWidth: true
-                    focusPolicy: Qt.NoFocus
-                    model: [qsTr("No audio")].concat(view.audioInputs.map(a => a.description))
-                    currentIndex: view.currentAudio ? view.indexOfDevice(view.audioInputs, view.currentAudio) + 1 : 0
-                    onActivated: (i) => store.audioDeviceId = (i === 0 ? "__none__" : view.deviceId(view.audioInputs[i - 1]))
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    enabled: view.currentAudio !== null
-                    Image { source: "qrc:/icons/vp-volume.svg"; sourceSize: Qt.size(24, 24); opacity: 0.8 }
-                    Slider {
-                        Layout.fillWidth: true
-                        from: 0; to: 1
-                        value: store.volume
-                        focusPolicy: Qt.NoFocus
-                        onMoved: store.volume = value
-                    }
-                    Label { text: Math.round(store.volume * 100) + "%"; opacity: 0.7; Layout.preferredWidth: 44 }
-                }
-                Label { text: qsTr("Lip sync: delay audio by %1 ms").arg(store.audioDelayMs); font.pixelSize: 15; Layout.topMargin: 4 }
-                Slider {
-                    Layout.fillWidth: true
-                    enabled: view.currentAudio !== null
-                    from: 0; to: 300; stepSize: 10
-                    value: store.audioDelayMs
-                    focusPolicy: Qt.NoFocus
-                    onMoved: store.audioDelayMs = Math.round(value)
-                }
-                Label {
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    font.pixelSize: 12
-                    opacity: 0.6
-                    text: (monitor.running ? qsTr("Current audio latency: ~%1 ms.").arg(monitor.latencyMs) + " " : "")
-                          + qsTr("If the sound comes before the picture, increase the delay until it matches.")
-                }
-
-                SectionTitle { text: qsTr("RECORDING & INSTANT REPLAY") }
-                RowLayout {
-                    Layout.fillWidth: true
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 0
-                        Label { text: qsTr("Instant Replay"); font.pixelSize: 15 }
-                        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Keeps the last moments in the background; save them any time with F9. Uses the graphics card's video encoder continuously."); font.pixelSize: 12; opacity: 0.6 }
-                    }
-                    Switch { checked: store.replayEnabled; focusPolicy: Qt.NoFocus; onToggled: store.replayEnabled = checked }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: store.replayEnabled
-                    Label { text: qsTr("Replay length"); font.pixelSize: 15; Layout.fillWidth: true }
-                    ComboBox {
-                        Layout.preferredWidth: 150
-                        focusPolicy: Qt.NoFocus
-                        readonly property var values: [30, 60, 120]
-                        model: [qsTr("30 seconds"), qsTr("1 minute"), qsTr("2 minutes")]
-                        currentIndex: Math.max(0, values.indexOf(store.replaySeconds))
-                        onActivated: (i) => store.replaySeconds = values[i]
-                    }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    Label { text: qsTr("Video codec"); font.pixelSize: 15; Layout.fillWidth: true }
-                    ComboBox {
-                        Layout.preferredWidth: 230
-                        focusPolicy: Qt.NoFocus
-                        enabled: !view.recording
-                        model: [qsTr("H.264 (most compatible)"), qsTr("HEVC (half the size)"), qsTr("AV1 (RTX 40, most efficient)")]
-                        currentIndex: store.recCodec
-                        onActivated: (i) => store.recCodec = i
-                    }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    Label { text: qsTr("Recording quality"); font.pixelSize: 15; Layout.fillWidth: true }
-                    ComboBox {
-                        Layout.preferredWidth: 230
-                        focusPolicy: Qt.NoFocus
-                        enabled: !view.recording
-                        readonly property var values: [20, 40, 80]
-                        model: [qsTr("Good (20 Mbps)"), qsTr("High (40 Mbps)"), qsTr("Maximum (80 Mbps)")]
-                        currentIndex: Math.max(0, values.indexOf(store.recBitrateMbps))
-                        onActivated: (i) => store.recBitrateMbps = values[i]
-                    }
-                }
-                Label {
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    font.pixelSize: 12
-                    opacity: 0.6
-                    text: qsTr("Recordings and replays are saved to your Videos folder. The graphics card's hardware encoder (NVENC on NVIDIA) is used automatically when available.")
-                }
-                Button {
-                    visible: view.lastClip !== ""
-                    flat: true
-                    icon.source: "qrc:/icons/vp-folder.svg"
-                    text: qsTr("Show last recording")
-                    focusPolicy: Qt.NoFocus
-                    onClicked: clipper.showInFolder(view.lastClip)
-                }
-
-                SectionTitle { text: qsTr("LIVE TRANSLATION (AI)") }
-                RowLayout {
-                    Layout.fillWidth: true
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 0
-                        Label { text: qsTr("Translate to Turkish"); font.pixelSize: 15 }
-                        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Reads the text on the screen and the spoken dialogue and shows them in Turkish. Shortcut: T"); font.pixelSize: 12; opacity: 0.6 }
-                    }
-                    Switch { checked: store.translateOn; focusPolicy: Qt.NoFocus; onToggled: view.toggleTranslate() }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    Label { text: qsTr("Text on the screen"); font.pixelSize: 15; Layout.fillWidth: true }
-                    Switch { checked: translator.textEnabled; focusPolicy: Qt.NoFocus; onToggled: translator.textEnabled = checked }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    Label { text: qsTr("Spoken dialogue (subtitles)"); font.pixelSize: 15; Layout.fillWidth: true }
-                    Switch { checked: translator.speechEnabled; enabled: translator.speechCompiled; focusPolicy: Qt.NoFocus; onToggled: translator.speechEnabled = checked }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    Label { text: qsTr("Translator"); font.pixelSize: 15; Layout.fillWidth: true }
-                    ComboBox {
-                        Layout.preferredWidth: 250
-                        focusPolicy: Qt.NoFocus
-                        model: [qsTr("Offline (free)"), qsTr("Claude (API key)"), qsTr("OpenAI or compatible (API key)")]
-                        currentIndex: translator.engine
-                        onActivated: (i) => translator.engine = i
-                    }
-                }
-                Label {
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    font.pixelSize: 12
-                    opacity: 0.6
-                    text: translator.engine === 0
-                          ? qsTr("Runs on this PC, no internet needed after the download. Good for menus and descriptions; wording can be literal.")
-                          : qsTr("Understands context and game terms and gives natural Turkish. Needs internet; the AI service charges a small amount per use.")
-                }
-
-                // offline model / speech model downloads
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.topMargin: 4
-                    implicitHeight: modelCol.implicitHeight + 24
-                    radius: 14
-                    color: "#14FFFFFF"
-                    ColumnLayout {
-                        id: modelCol
-                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
-                        spacing: 6
-                        Label {
-                            visible: translator.engine === 0
-                            text: (translator.textModelReady ? "✓  " : "•  ") + qsTr("Translation model (about 240 MB)")
-                            color: translator.textModelReady ? "#30D158" : "white"
-                            font.pixelSize: 14
-                        }
-                        Label {
-                            text: (translator.speechModelReady ? "✓  " : "•  ") + qsTr("Speech model (about 190 MB)")
-                                  + (translator.speechModelReady && translator.speechDevice !== "" ? "  ·  " + translator.speechDevice : "")
-                            color: translator.speechModelReady ? "#30D158" : "white"
-                            font.pixelSize: 14
-                            elide: Text.ElideRight
-                            Layout.fillWidth: true
-                        }
-                        ProgressBar {
-                            Layout.fillWidth: true
-                            visible: translator.downloading
-                            value: translator.downloadProgress
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            visible: translator.downloadText !== ""
-                            wrapMode: Text.Wrap
-                            font.pixelSize: 12
-                            opacity: 0.7
-                            text: translator.downloadText + (translator.downloading ? "  " + Math.round(translator.downloadProgress * 100) + "%" : "")
-                        }
-                        RowLayout {
-                            spacing: 8
-                            Button {
-                                visible: !translator.downloading && ((translator.engine === 0 && !translator.textModelReady) || !translator.speechModelReady)
-                                text: qsTr("Download models")
-                                highlighted: true
-                                focusPolicy: Qt.NoFocus
-                                Material.roundedScale: Material.FullScale
-                                onClicked: translator.downloadModels(translator.engine === 0, true)
-                            }
-                            Button {
-                                visible: translator.downloading
-                                text: qsTr("Cancel")
-                                flat: true
-                                focusPolicy: Qt.NoFocus
-                                onClicked: translator.cancelDownload()
-                            }
-                        }
-                    }
-                }
-
-                // API settings
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    visible: translator.engine !== 0
-                    spacing: 6
-                    TextField {
-                        Layout.fillWidth: true
-                        placeholderText: translator.engine === 1 ? qsTr("Claude API key (sk-ant-...)") : qsTr("API key")
-                        echoMode: TextInput.Password
-                        text: translator.apiKey
-                        onEditingFinished: translator.apiKey = text
-                    }
-                    TextField {
-                        Layout.fillWidth: true
-                        placeholderText: qsTr("Model (default: %1)").arg(translator.engine === 1 ? "claude-haiku-5-5" : "gpt-4.1-mini")
-                        text: translator.apiModel
-                        onEditingFinished: translator.apiModel = text
-                    }
-                    TextField {
-                        Layout.fillWidth: true
-                        visible: translator.engine === 2
-                        placeholderText: qsTr("Server address (default: https://api.openai.com/v1)")
-                        text: translator.apiBaseUrl
-                        onEditingFinished: translator.apiBaseUrl = text
-                    }
-                    Label {
-                        Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        font.pixelSize: 12
-                        opacity: 0.6
-                        text: qsTr("The key is stored only on this PC. Speech is still recognised on this PC; only the text is sent for translation.")
-                    }
-                }
-                TextField {
-                    Layout.fillWidth: true
-                    placeholderText: qsTr("Game name (optional, e.g. Gran Turismo 7)")
-                    text: translator.gameName
-                    onEditingFinished: translator.gameName = text
-                }
-
-                Label {
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    font.pixelSize: 12
-                    opacity: 0.6
-                    text: qsTr("Text recognition: %1").arg(translator.ocrAvailable ? translator.ocrInfo : qsTr("not available"))
-                          + (translator.lastLatencyMs > 0 ? "  ·  " + qsTr("last translation %1 ms").arg(translator.lastLatencyMs) : "")
-                }
-                Button {
-                    visible: Qt.platform.os === "windows" && !translator.ocrEnglish
-                    flat: true
-                    text: qsTr("Install English text recognition (Windows)")
-                    focusPolicy: Qt.NoFocus
-                    onClicked: translator.installEnglishOcr()
-                }
-                Label {
-                    Layout.fillWidth: true
-                    visible: translator.errorString !== "" || translator.status !== ""
-                    wrapMode: Text.Wrap
-                    font.pixelSize: 12
-                    color: translator.errorString !== "" ? "#FF9F0A" : "white"
-                    text: translator.errorString !== "" ? translator.errorString : translator.status
-                }
-
-                SectionTitle { text: qsTr("SHORTCUTS") }
-                Label {
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    font.pixelSize: 13
-                    opacity: 0.6
-                    lineHeight: 1.3
-                    text: qsTr("F11 fullscreen · S screenshot · R record · F9 save replay · T translate · E picture mode · P mini window · Tab settings · H hide · Esc back")
-                }
-            }
         }
     }
 
     // ---------- status toast ----------
     Rectangle {
-        anchors { horizontalCenter: parent.horizontalCenter; bottom: controlBar.top; bottomMargin: 16 }
-        width: Math.min(statusLabel.implicitWidth + 44, parent.width - 80)
+        anchors { horizontalCenter: stage.horizontalCenter; bottom: view.studio ? stage.bottom : controlBar.top; bottomMargin: 16 }
+        width: Math.min(statusLabel.implicitWidth + 44, stage.width - 80)
         height: statusLabel.implicitHeight + 24
         radius: height > 60 ? 18 : height / 2
         color: view.panelColor
@@ -1288,13 +1866,13 @@ Rectangle {
         Label {
             id: statusLabel
             anchors.centerIn: parent
-            width: Math.min(implicitWidth, parent.parent.width - 124)
+            width: Math.min(implicitWidth, stage.width - 124)
             wrapMode: Text.Wrap
             horizontalAlignment: Text.AlignHCenter
             text: view.statusText
         }
     }
 
-    Timer { id: hideTimer; interval: 3000; onTriggered: if (view.currentDevice && !view.panelOpen) view.uiVisible = false }
+    Timer { id: hideTimer; interval: 3000; onTriggered: if (view.currentDevice && !view.panelOpen && !view.studio) view.uiVisible = false }
     Timer { id: statusTimer; interval: 5000; onTriggered: view.statusText = "" }
 }

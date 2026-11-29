@@ -13,9 +13,9 @@ Item {
     readonly property bool preferSeparateStreamSettingsWindows: Chiaki.window.runtimeRendererBackend === 1 && Chiaki.session
     property bool useSeparateStreamSettingsWindows: false
     Material.theme: Material.Dark
-    Material.accent: "#2FD8FF"
-    Material.primary: "#151A33"
-    Material.background: "#0B0E1A"
+    Material.accent: "#FF7A1A"
+    Material.primary: "#15161B"
+    Material.background: "#0D0E12"
 
     // VektorPlay: update notification (GitHub releases)
     readonly property string releasesApi: "https://api.github.com/repos/senpaimasuta/VektorPlay/releases/latest"

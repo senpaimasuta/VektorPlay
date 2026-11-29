@@ -504,6 +504,154 @@
         <source>F11 fullscreen · S screenshot · R record · F9 save replay · T translate · E picture mode · P mini window · Tab settings · H hide · Esc back</source>
         <translation>F11 tam ekran · S ekran görüntüsü · R kayıt · F9 tekrarı kaydet · T çeviri · E görüntü modu · P mini pencere · Tab ayarlar · H gizle · Esc geri</translation>
     </message>
+    <message>
+        <source>Studio layout</source>
+        <translation>Stüdyo düzeni</translation>
+    </message>
+    <message>
+        <source>Game mode</source>
+        <translation>Oyun modu</translation>
+    </message>
+    <message>
+        <source>Input</source>
+        <translation>Giriş</translation>
+    </message>
+    <message>
+        <source>Full color range</source>
+        <translation>Tam renk aralığı</translation>
+    </message>
+    <message>
+        <source>Noise reduction</source>
+        <translation>Gürültü azaltma</translation>
+    </message>
+    <message>
+        <source>Sharpening</source>
+        <translation>Keskinleştirme</translation>
+    </message>
+    <message>
+        <source>Vivid colors</source>
+        <translation>Canlı renkler</translation>
+    </message>
+    <message>
+        <source>Translation</source>
+        <translation>Çeviri</translation>
+    </message>
+    <message>
+        <source>Recording</source>
+        <translation>Kayıt</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation>Çıkış</translation>
+    </message>
+    <message>
+        <source>Translate</source>
+        <translation>Çeviri</translation>
+    </message>
+    <message>
+        <source>Only the picture, controls appear on mouse move</source>
+        <translation>Sadece görüntü; kontroller fare hareket edince görünür</translation>
+    </message>
+    <message>
+        <source>SIGNAL</source>
+        <translation>SİNYAL</translation>
+    </message>
+    <message>
+        <source>Mode</source>
+        <translation>Mod</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Ekran</translation>
+    </message>
+    <message>
+        <source>Audio</source>
+        <translation>Ses</translation>
+    </message>
+    <message>
+        <source>%1 ms latency</source>
+        <translation>%1 ms gecikme</translation>
+    </message>
+    <message>
+        <source>off</source>
+        <translation>kapalı</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Durum</translation>
+    </message>
+    <message>
+        <source>Live</source>
+        <translation>Canlı</translation>
+    </message>
+    <message>
+        <source>TIMING</source>
+        <translation>ZAMANLAMA</translation>
+    </message>
+    <message>
+        <source>Frame time</source>
+        <translation>Kare süresi</translation>
+    </message>
+    <message>
+        <source>Jitter</source>
+        <translation>Titreşim</translation>
+    </message>
+    <message>
+        <source>Display rate</source>
+        <translation>Ekran hızı</translation>
+    </message>
+    <message>
+        <source>Audio latency</source>
+        <translation>Ses gecikmesi</translation>
+    </message>
+    <message>
+        <source>FRAME PACING</source>
+        <translation>KARE AKIŞI</translation>
+    </message>
+    <message>
+        <source>target %1 ms</source>
+        <translation>hedef %1 ms</translation>
+    </message>
+    <message>
+        <source>Input FPS</source>
+        <translation>Giriş FPS</translation>
+    </message>
+    <message>
+        <source>Display FPS</source>
+        <translation>Ekran FPS</translation>
+    </message>
+    <message>
+        <source>Dropped (10 s)</source>
+        <translation>Düşen (10 sn)</translation>
+    </message>
+    <message>
+        <source>Stopped</source>
+        <translation>Durdu</translation>
+    </message>
+    <message>
+        <source>Last clip saved</source>
+        <translation>Son klip kaydedildi</translation>
+    </message>
+    <message>
+        <source>Picture</source>
+        <translation>Görüntü</translation>
+    </message>
+    <message>
+        <source>Source</source>
+        <translation>Kaynak</translation>
+    </message>
+    <message>
+        <source>AI models</source>
+        <translation>Yapay zeka modelleri</translation>
+    </message>
+    <message>
+        <source>Preview, settings and live statistics side by side. Turn off for the clean full-picture game mode (M).</source>
+        <translation>Önizleme, ayarlar ve canlı istatistikler yan yana. Sadece görüntünün olduğu oyun modu için kapatın (M).</translation>
+    </message>
+    <message>
+        <source>F11 fullscreen · S screenshot · R record · F9 save replay · T translate · E picture mode · P mini window · M studio / game mode · Tab settings · H hide · Esc back</source>
+        <translation>F11 tam ekran · S ekran görüntüsü · R kayıt · F9 tekrarı kaydet · T çeviri · E görüntü modu · P mini pencere · M stüdyo / oyun modu · Tab sekmeler · H gizle · Esc geri</translation>
+    </message>
 </context>
 <context>
     <name>ClipExtractor</name>

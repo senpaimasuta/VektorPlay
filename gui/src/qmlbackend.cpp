@@ -2,6 +2,7 @@
 #include "audiopassthrough.h"
 #include "clipextractor.h"
 #include "gametranslator.h"
+#include "framestats.h"
 #include "qmlsettings.h"
 #include "qmlmainwindow.h"
 #include "streamsession.h"
@@ -301,6 +302,7 @@ QmlBackend::QmlBackend(Settings *settings, QmlMainWindow *window)
     qmlRegisterType<AudioPassthrough>(uri, 1, 0, "AudioPassthrough"); // VektorPlay capture card audio
     qmlRegisterType<ClipExtractor>(uri, 1, 0, "ClipExtractor");       // VektorPlay instant replay / clips
     qmlRegisterType<GameTranslator>(uri, 1, 0, "GameTranslator");     // VektorPlay in-game translation
+    qmlRegisterType<FrameStats>(uri, 1, 0, "FrameStats");             // VektorPlay studio statistics
 
     QObject *frame_obj = new QObject();
     frame_thread = new QThread(frame_obj);

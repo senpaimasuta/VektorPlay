@@ -60,6 +60,8 @@ set(SOURCE_FILES
 	src/clipextractor.cpp
 	include/gametranslator.h
 	src/gametranslator.cpp
+	include/framestats.h
+	src/framestats.cpp
 	include/vp_ocr.h
 	src/vp_ocr.cpp
 	include/vp_mt.h

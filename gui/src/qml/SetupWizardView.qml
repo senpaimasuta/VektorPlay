@@ -9,11 +9,11 @@ import org.streetpea.chiaking
 
 Rectangle {
     id: wizard
-    color: "#0B0E1A"
+    color: "#0D0E12"
     focus: true
 
-    readonly property color accent: "#2FD8FF"
-    readonly property color cardColor: "#131731"
+    readonly property color accent: "#FF7A1A"
+    readonly property color cardColor: "#1B1C22"
     readonly property color hairline: "#1FFFFFFF"
 
     Settings {
@@ -107,7 +107,7 @@ Rectangle {
         Rectangle {
             Layout.alignment: Qt.AlignTop
             width: 40; height: 40; radius: 20
-            color: "#1F2FD8FF"
+            color: "#1FFF7A1A"
             border.color: wizard.accent
             Label { anchors.centerIn: parent; text: parent.parent.number; font.bold: true; color: wizard.accent; font.pixelSize: 18 }
         }
@@ -281,7 +281,7 @@ Rectangle {
                         readonly property bool selected: wizard.selectedHost && wizard.selectedHost.address === modelData.address
                         border.color: selected ? wizard.accent : wizard.hairline
                         border.width: selected ? 2 : 1
-                        color: selected ? "#1D2348" : wizard.cardColor
+                        color: selected ? "#2A2119" : wizard.cardColor
                         TapHandler { onTapped: wizard.selectedHost = modelData }
                         RowLayout {
                             anchors { fill: parent; leftMargin: 26; rightMargin: 26 }
@@ -295,7 +295,7 @@ Rectangle {
                             Item { Layout.fillWidth: true }
                             Label {
                                 text: modelData.registered ? qsTr("Registered") : (modelData.state === "standby" ? qsTr("Standby") : (modelData.state === "ready" ? qsTr("Ready") : qsTr("Added manually")))
-                                color: modelData.registered || modelData.state === "ready" ? "#30D158" : (modelData.state === "standby" ? "#FF9F0A" : "#9AA3C7")
+                                color: modelData.registered || modelData.state === "ready" ? "#30D158" : (modelData.state === "standby" ? "#FF9F0A" : "#9A9DA6")
                                 font.bold: true
                             }
                         }

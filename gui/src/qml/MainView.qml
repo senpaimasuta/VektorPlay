@@ -90,8 +90,8 @@ Pane {
         height: 80
         background: Rectangle {
             gradient: Gradient {
-                GradientStop { position: 0.0; color: "#171C3A" }
-                GradientStop { position: 1.0; color: "#10142A" }
+                GradientStop { position: 0.0; color: "#1A1B20" }
+                GradientStop { position: 1.0; color: "#111216" }
             }
             Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 1; color: "#1FFFFFFF" }
         }
@@ -237,8 +237,8 @@ Pane {
         visible: root.updateInfo !== null
         height: visible ? 72 : 0
         radius: 16
-        color: "#16304A"
-        border.color: "#2FD8FF"
+        color: "#2A1E14"
+        border.color: "#FF7A1A"
         RowLayout {
             anchors { fill: parent; leftMargin: 20; rightMargin: 12 }
             spacing: 14
@@ -279,7 +279,7 @@ Pane {
         width: Math.min(parent.width - 80, 900)
         height: emptyCol.implicitHeight + 56
         radius: 22
-        color: "#131731"
+        color: "#1B1C22"
         border.color: "#1FFFFFFF"
         visible: consolePane.visibleHostCount === 0
         ColumnLayout {
@@ -386,7 +386,7 @@ Pane {
                 Rectangle {
                     anchors { fill: parent; leftMargin: 24; rightMargin: 24; topMargin: 6; bottomMargin: 6 }
                     radius: 22
-                    color: delegate.highlighted ? "#1D2348" : (delegate.hovered ? "#181D3B" : "#131731")
+                    color: delegate.highlighted ? "#2A2119" : (delegate.hovered ? "#1D1E24" : "#1B1C22")
                     border.width: delegate.highlighted ? 2 : 1
                     border.color: delegate.highlighted ? Material.accent : "#1AFFFFFF"
                     Behavior on color { ColorAnimation { duration: 150 } }
