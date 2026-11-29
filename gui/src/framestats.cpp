@@ -47,8 +47,10 @@ void FrameStats::setWindow(QObject *obj)
     if (win)
         disconnect(win, nullptr, this, nullptr);
     win = w;
+    // afterRendering is emitted for every rendered frame, also when the scene is rendered
+    // through QQuickRenderControl (the main window renders that way, so frameSwapped never fires)
     if (win)
-        connect(win, &QQuickWindow::frameSwapped, this, [this] { ++swaps; });
+        connect(win, &QQuickWindow::afterRendering, this, [this] { swaps.fetch_add(1, std::memory_order_relaxed); }, Qt::DirectConnection);
     emit windowChanged();
 }
 
@@ -94,8 +96,7 @@ void FrameStats::publish()
 
     // render rate of the window
     const qint64 swap_ms = swap_clock.restart();
-    m_render_fps = swap_ms > 0 ? swaps * 1000.0 / swap_ms : 0;
-    swaps = 0;
+    m_render_fps = swap_ms > 0 ? swaps.exchange(0) * 1000.0 / swap_ms : 0;
 
     std::vector<double> intervals;
     for (size_t i = 1; i < stamps.size(); ++i)

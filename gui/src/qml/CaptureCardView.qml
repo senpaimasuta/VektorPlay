@@ -49,6 +49,7 @@ Rectangle {
         property int vsrLastMode: 2
         property real vsrSmartScale: 0.6667
         property bool vsrCompare: false
+        property bool fixAspect: true   // show near-16:9 sources (e.g. 2048x1080) as 16:9
     }
 
     MediaDevices { id: devices }
@@ -132,8 +133,10 @@ Rectangle {
         return videoInputs[0];
     }
 
-    function fps(f) { return Math.round(f.maxFrameRate); }
-    function modeKey(f) { return f ? (f.resolution.width + "x" + f.resolution.height + "@" + fps(f)) : ""; }
+    function fps(f) { return f ? Math.round(f.maxFrameRate) : 0; }
+    function modeKey(f) { return f ? (f.resolution.width + "x" + f.resolution.height + "@" + fps(f) + "/" + (isRaw(f) ? "raw" : "mjpeg")) : ""; }
+    function modeChoiceLabel(f) { return f ? modeLabel(f) + "  ·  " + pixelFormatName(f) : ""; }
+    function is16x9(f) { return f ? Math.abs(f.resolution.width / f.resolution.height - 16 / 9) < 0.02 : false; }
     function modeLabel(f) { return f ? (f.resolution.width + " × " + f.resolution.height + "  ·  " + fps(f) + " fps") : ""; }
     function isRaw(f) { return Number(f.pixelFormat) !== pixelFormatJpeg; }
     function pixelFormatName(f) {
@@ -155,22 +158,42 @@ Rectangle {
     function buildModes(dev) {
         if (!dev)
             return [];
+        // best frame rate per resolution, kept separately for uncompressed and MJPEG modes
         const best = {};
         const all = dev.videoFormats;
         for (let i = 0; i < all.length; i++) {
             const f = all[i];
-            if (f.resolution.height < 720 || f.maxFrameRate < 29)
+            if (f.resolution.height < 720 || f.maxFrameRate < 24)
                 continue;
-            const res = f.resolution.width + "x" + f.resolution.height;
-            const cur = best[res];
-            if (!cur || fps(f) > fps(cur) || (fps(f) === fps(cur) && isRaw(f) && !isRaw(cur)))
-                best[res] = f;
+            const key = f.resolution.width + "x" + f.resolution.height + (isRaw(f) ? "/raw" : "/mjpeg");
+            const cur = best[key];
+            if (!cur || fps(f) > fps(cur))
+                best[key] = f;
         }
         let list = Object.keys(best).map(k => best[k]);
         if (list.length === 0 && all.length > 0)
             list = [all[0]];
-        list.sort((a, b) => (b.resolution.width * b.resolution.height) - (a.resolution.width * a.resolution.height));
+        list.sort((a, b) => {
+            const d = (b.resolution.width * b.resolution.height) - (a.resolution.width * a.resolution.height);
+            if (d !== 0) return d;
+            if (fps(b) !== fps(a)) return fps(b) - fps(a);
+            return (isRaw(b) ? 1 : 0) - (isRaw(a) ? 1 : 0);
+        });
         return list;
+    }
+
+    function allFormatsText() {
+        if (!currentDevice)
+            return "";
+        const seen = {};
+        const out = [];
+        const all = currentDevice.videoFormats;
+        for (let i = 0; i < all.length; i++) {
+            const f = all[i];
+            const k = f.resolution.width + " × " + f.resolution.height + "  ·  " + fps(f) + " fps  ·  " + pixelFormatName(f);
+            if (!seen[k]) { seen[k] = true; out.push(k); }
+        }
+        return out.join("\n");
     }
 
     function findMode(key) {
@@ -180,18 +203,28 @@ Rectangle {
         return null;
     }
 
-    // Auto: the screen's own resolution at the highest frame rate (no scaling = sharpest),
-    // otherwise the biggest mode that fits the screen, otherwise the smallest available.
+    // Auto: prefer the screen's own resolution in 16:9 (no scaling, no distortion), then the
+    // highest frame rate (up to 60), then uncompressed over MJPEG.
+    function autoScore(f) {
+        const w = f.resolution.width, h = f.resolution.height;
+        let score = 0;
+        if (w === screenW && h === screenH) score += 1000;
+        if (is16x9(f)) score += 300;
+        if (w > screenW || h > screenH) score -= 200;
+        score += Math.min(fps(f), 60) * 5;
+        if (isRaw(f)) score += 20;
+        score -= Math.abs(w * h - screenW * screenH) / Math.max(1, screenW * screenH) * 100;
+        return score;
+    }
+
     function pickAutoFormat() {
         if (modes.length === 0)
             return null;
-        for (let i = 0; i < modes.length; i++)
-            if (modes[i].resolution.width === screenW && modes[i].resolution.height === screenH)
-                return modes[i];
-        for (let i = 0; i < modes.length; i++)
-            if (modes[i].resolution.width <= screenW && modes[i].resolution.height <= screenH)
-                return modes[i];
-        return modes[modes.length - 1];
+        let best = modes[0];
+        for (let i = 1; i < modes.length; i++)
+            if (autoScore(modes[i]) > autoScore(best))
+                best = modes[i];
+        return best;
     }
 
     function pickAudioDevice() {
@@ -434,6 +467,26 @@ Rectangle {
         else
             Chiaki.window.showFullScreen();
     }
+
+    // ---------- capture health: warn when the card cannot keep up with the selected mode ----------
+    readonly property bool usb2Card: currentDevice ? /usb\s*2/i.test(currentDevice.description) : false
+    readonly property bool strugglingNow: camera.active && currentFormat !== null && stats.fps > 1
+                                          && (stats.fps < fps(currentFormat) * 0.9 || stats.droppedFrames > 30)
+    property bool struggling: false
+    property int healthCounter: 0
+    property bool healthDismissed: false
+    Timer {
+        interval: 1000
+        repeat: true
+        running: camera.active
+        onTriggered: {
+            if (view.strugglingNow) view.healthCounter = Math.min(10, view.healthCounter + 1);
+            else view.healthCounter = Math.max(0, view.healthCounter - 1);
+            if (view.healthCounter >= 5) view.struggling = true;
+            else if (view.healthCounter === 0) view.struggling = false;
+        }
+    }
+    onCurrentFormatChanged: { healthCounter = 0; struggling = false; healthDismissed = false; }
 
     function toggleVsr() {
         if (store.vsrMode > 0) {
@@ -678,7 +731,7 @@ Rectangle {
     FrameStats {
         id: stats
         videoSink: videoOutput.videoSink
-        window: Chiaki.window
+        window: view.Window.window
         running: camera.active
     }
 
@@ -1022,8 +1075,15 @@ Rectangle {
 
         VideoOutput {
             id: videoOutput
-            anchors { fill: parent; margins: view.studio ? 1 : 0 }
-            fillMode: VideoOutput.PreserveAspectFit
+            // PS5 always sends 16:9; some cards deliver e.g. 2048x1080 which would look stretched
+            readonly property real srcAspect: stats.resolution.height > 0 ? stats.resolution.width / stats.resolution.height : 16 / 9
+            readonly property bool aspectFixed: store.fixAspect && Math.abs(srcAspect - 16 / 9) > 0.01 && Math.abs(srcAspect - 16 / 9) < 0.25
+            readonly property real areaW: parent.width - (view.studio ? 2 : 0)
+            readonly property real areaH: parent.height - (view.studio ? 2 : 0)
+            width: aspectFixed ? Math.min(areaW, areaH * 16 / 9) : areaW
+            height: aspectFixed ? Math.min(areaH, areaW * 9 / 16) : areaH
+            anchors.centerIn: parent
+            fillMode: aspectFixed ? VideoOutput.Stretch : VideoOutput.PreserveAspectFit
 
             // GPU picture enhancement (sharpening / color) rendered at screen resolution
             layer.enabled: view.enhance.sharp > 0 || view.enhance.sat !== 1.0 || view.enhance.con !== 1.0 || store.levelsFix || view.denoiseAmount > 0
@@ -1104,6 +1164,47 @@ Rectangle {
                 anchors { left: parent.horizontalCenter; leftMargin: 12; top: parent.top; topMargin: 12 }
                 radius: 8; color: "#B3000000"; width: vsrLabel.implicitWidth + 20; height: 30
                 Label { id: vsrLabel; anchors.centerIn: parent; text: store.vsrMode === 2 ? "Smart SR" : "RTX VSR"; font.pixelSize: 13; font.bold: true; color: "#76B900" }
+            }
+        }
+
+        // capture health warning
+        Rectangle {
+            id: healthBanner
+            visible: view.struggling && !view.healthDismissed && view.currentDevice !== null
+            anchors { top: parent.top; horizontalCenter: parent.horizontalCenter; topMargin: view.studio ? 14 : 80 }
+            width: Math.min(parent.width - 40, healthRow.implicitWidth + 28)
+            height: healthRow.implicitHeight + 20
+            radius: 12
+            color: "#F2201A12"
+            border.color: "#80FF9F0A"
+            RowLayout {
+                id: healthRow
+                anchors.centerIn: parent
+                width: Math.min(implicitWidth, healthBanner.parent.width - 68)
+                spacing: 12
+                Label { text: "⚠"; color: "#FF9F0A"; font.pixelSize: 20 }
+                Label {
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: 640
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 13
+                    text: (enhancer.active && enhancer.processMs > 1000 / Math.max(24, view.fps(view.currentFormat)))
+                          ? qsTr("RTX VSR cannot keep up (%1 ms per frame). Choose a lighter \"Rebuild from\" level or turn it off (V).").arg(enhancer.processMs.toFixed(1))
+                          : qsTr("The card cannot deliver this mode at full speed (%1 of %2 fps, %3 dropped frames in 10 s). Choose a lower mode in Source, e.g. 1920 × 1080 at 30 fps or 1280 × 720 at 60 fps.")
+                                .arg(stats.fps.toFixed(0)).arg(view.fps(view.currentFormat)).arg(stats.droppedFrames)
+                            + (view.usb2Card ? " " + qsTr("This is a USB 2.0 card: it cannot send 1080p at 50-60 fps without compression (MJPEG).") : "")
+                }
+                Button {
+                    text: qsTr("Modes")
+                    flat: true
+                    focusPolicy: Qt.NoFocus
+                    onClicked: { store.sideTab = 4; if (!view.studio) view.panelOpen = true; }
+                }
+                ToolButton {
+                    text: "✕"
+                    focusPolicy: Qt.NoFocus
+                    onClicked: view.healthDismissed = true
+                }
             }
         }
 
@@ -1196,7 +1297,12 @@ Rectangle {
             ColumnLayout {
                 anchors.fill: parent
                 spacing: 3
-                StatRow { label: qsTr("Input"); value: stats.resolution.width > 0 ? stats.resolution.width + "×" + stats.resolution.height + " · " + stats.fps.toFixed(1) + " fps" : "—" }
+                StatRow {
+                    label: qsTr("Input")
+                    readonly property size src: enhancer.active ? enhancer.sourceSize : stats.resolution
+                    value: src.width > 0 ? src.width + "×" + src.height + " · " + stats.fps.toFixed(1) + " fps" : "—"
+                    valueColor: view.struggling ? "#FF9F0A" : "#E6E8EE"
+                }
                 StatRow { label: qsTr("Mode"); value: view.modeLabel(view.currentFormat).replace("  ·  ", " · ") + " · " + view.pixelFormatName(view.currentFormat) }
                 StatRow { label: qsTr("Display"); value: view.screenW + "×" + view.screenH + (isFinite(Screen.refreshRate) && Screen.refreshRate > 0 ? " · " + Math.round(Screen.refreshRate) + " Hz" : "") }
                 StatRow { label: qsTr("Audio"); value: monitor.running ? qsTr("%1 ms latency").arg(monitor.latencyMs) + (store.audioDelayMs > 0 ? " · +" + store.audioDelayMs + " ms" : "") : qsTr("off") }
@@ -1515,10 +1621,10 @@ Rectangle {
                                 opacity: 0.6
                                 text: store.vsrMode === 2
                                       ? qsTr("Smart SR scales the picture down first and lets RTX VSR rebuild it at full size. Use this when your screen has the same resolution as the capture (e.g. 1080p card on a 1080p monitor).")
-                                      : qsTr("RTX VSR enlarges the picture to your screen's resolution. It only works when the screen is larger than the capture (e.g. 1080p card on a 1440p or 4K monitor).")
+                                      : qsTr("RTX VSR enlarges the picture to your screen's resolution. If your screen is not larger than the capture, it automatically rebuilds the picture like Smart SR.")
                             }
                             OptionRow {
-                                visible: store.vsrMode === 2
+                                visible: store.vsrMode > 0
                                 label: qsTr("Rebuild from")
                                 CompactCombo {
                                     width: 170
@@ -1553,6 +1659,11 @@ Rectangle {
                                         return qsTr("No NVIDIA RTX graphics card found (%1). The picture is scaled normally.").arg(enhancer.adapter);
                                     if (enhancer.errorString !== "")
                                         return enhancer.errorString;
+                                    if (enhancer.active && store.vsrMode === 1 && enhancer.innerSize.width < enhancer.sourceSize.width)
+                                        return qsTr("Your screen is not larger than the capture, so RTX VSR works as Smart SR: %1 → %2 · %3 ms")
+                                               .arg(enhancer.innerSize.width + "×" + enhancer.innerSize.height)
+                                               .arg(enhancer.outputSize.width + "×" + enhancer.outputSize.height)
+                                               .arg(enhancer.processMs.toFixed(1));
                                     if (enhancer.active)
                                         return qsTr("Active on %1 · %2 → %3 · %4 ms")
                                                .arg(enhancer.adapter)
@@ -1882,7 +1993,7 @@ Rectangle {
                                 id: modeBox
                                 Layout.fillWidth: true
                                 focusPolicy: Qt.NoFocus
-                                model: [qsTr("Auto: %1").arg(view.modeLabel(view.autoFormat))].concat(view.modes.map(f => view.modeLabel(f)))
+                                model: [qsTr("Auto: %1").arg(view.modeChoiceLabel(view.autoFormat))].concat(view.modes.map(f => view.modeChoiceLabel(f)))
                                 currentIndex: {
                                     if (store.formatKey === "auto")
                                         return 0;
@@ -1893,6 +2004,29 @@ Rectangle {
                                 }
                                 onActivated: (i) => store.formatKey = (i === 0 ? "auto" : view.modeKey(view.modes[i - 1]))
                             }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Label { text: qsTr("Show every mode of the card"); font.pixelSize: 13; Layout.fillWidth: true }
+                                Switch { id: allModesSwitch; focusPolicy: Qt.NoFocus }
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                visible: allModesSwitch.checked
+                                text: view.allFormatsText()
+                                font.pixelSize: 11
+                                font.family: "Consolas, Menlo, monospace"
+                                opacity: 0.7
+                                wrapMode: Text.Wrap
+                            }
+                        }
+                        SettingCard {
+                            iconPath: "qrc:/icons/vp-pip.svg"
+                            tint: "#FF9F0A"
+                            title: qsTr("Show as 16:9")
+                            subtitle: qsTr("The PS5 always sends 16:9. Turn on if your card delivers a slightly wider picture (e.g. 2048 × 1080) and the image looks stretched.")
+                            switchable: true
+                            checked: store.fixAspect
+                            onToggled: (on) => store.fixAspect = on
                         }
                         SettingCard {
                             iconPath: "qrc:/icons/vp-fullscreen.svg"

@@ -740,6 +740,42 @@
         <source>F11 fullscreen · S screenshot · R record · F9 save replay · T translate · V RTX VSR · E picture mode · P mini window · M studio / game mode · Tab settings · H hide · Esc back</source>
         <translation>F11 tam ekran · S ekran görüntüsü · R kayıt · F9 tekrarı kaydet · T çeviri · V RTX VSR · E görüntü modu · P mini pencere · M stüdyo / oyun modu · Tab sekmeler · H gizle · Esc geri</translation>
     </message>
+    <message>
+        <source>RTX VSR cannot keep up (%1 ms per frame). Choose a lighter "Rebuild from" level or turn it off (V).</source>
+        <translation>RTX VSR yetişemiyor (kare başına %1 ms). Daha hafif bir "Şuradan yeniden oluştur" seviyesi seçin ya da kapatın (V).</translation>
+    </message>
+    <message>
+        <source>The card cannot deliver this mode at full speed (%1 of %2 fps, %3 dropped frames in 10 s). Choose a lower mode in Source, e.g. 1920 × 1080 at 30 fps or 1280 × 720 at 60 fps.</source>
+        <translation>Kart bu modu tam hızda veremiyor (%2 fps yerine %1 fps, 10 sn'de %3 düşen kare). Kaynak sekmesinden daha düşük bir mod seçin, ör. 1920 × 1080 30 fps veya 1280 × 720 60 fps.</translation>
+    </message>
+    <message>
+        <source>This is a USB 2.0 card: it cannot send 1080p at 50-60 fps without compression (MJPEG).</source>
+        <translation>Bu bir USB 2.0 kart: 1080p'yi 50-60 fps'de sıkıştırmadan (MJPEG olmadan) gönderemez.</translation>
+    </message>
+    <message>
+        <source>Modes</source>
+        <translation>Modlar</translation>
+    </message>
+    <message>
+        <source>RTX VSR enlarges the picture to your screen's resolution. If your screen is not larger than the capture, it automatically rebuilds the picture like Smart SR.</source>
+        <translation>RTX VSR görüntüyü ekranınızın çözünürlüğüne büyütür. Ekranınız capture'dan büyük değilse görüntüyü otomatik olarak Akıllı SR gibi yeniden oluşturur.</translation>
+    </message>
+    <message>
+        <source>Your screen is not larger than the capture, so RTX VSR works as Smart SR: %1 → %2 · %3 ms</source>
+        <translation>Ekranınız capture'dan büyük değil, RTX VSR Akıllı SR olarak çalışıyor: %1 → %2 · %3 ms</translation>
+    </message>
+    <message>
+        <source>Show every mode of the card</source>
+        <translation>Kartın tüm modlarını göster</translation>
+    </message>
+    <message>
+        <source>Show as 16:9</source>
+        <translation>16:9 göster</translation>
+    </message>
+    <message>
+        <source>The PS5 always sends 16:9. Turn on if your card delivers a slightly wider picture (e.g. 2048 × 1080) and the image looks stretched.</source>
+        <translation>PS5 her zaman 16:9 gönderir. Kartınız biraz daha geniş bir görüntü veriyorsa (ör. 2048 × 1080) ve görüntü yayvan görünüyorsa açın.</translation>
+    </message>
 </context>
 <context>
     <name>ClipExtractor</name>

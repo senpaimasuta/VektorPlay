@@ -10,6 +10,7 @@
 #include <QVariantList>
 #include <QSize>
 #include <deque>
+#include <atomic>
 
 class QVideoSink;
 class QVideoFrame;
@@ -69,7 +70,7 @@ private:
     std::deque<qint64> stamps_us;      // arrival time of recent frames
     QSize last_size;
     int last_format = -1;
-    int swaps = 0;
+    std::atomic<int> swaps { 0 };
     QElapsedTimer swap_clock;
 
     qreal m_fps = 0, m_render_fps = 0, m_frame_ms = 0, m_jitter = 0;

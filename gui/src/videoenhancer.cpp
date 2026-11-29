@@ -175,7 +175,10 @@ private:
             out_h = even(int(out_h * s));
         }
         int pre_w = in.width, pre_h = in.height;
-        if (mode == 2) {
+        // RTX VSR needs the picture to be enlarged. When the screen is not bigger than the capture,
+        // plain "RTX VSR" mode behaves like Smart SR (rebuild from a smaller picture).
+        const bool screen_bigger = out_w > in.width + 1 || out_h > in.height + 1;
+        if (mode == 2 || (mode == 1 && !screen_bigger)) {
             const double s = std::clamp(q->m_smart_scale.load(), 0.4, 0.95);
             pre_w = even(int(std::lround(in.width * s)));
             pre_h = even(int(std::lround(in.height * s)));

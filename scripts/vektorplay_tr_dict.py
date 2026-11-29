@@ -786,3 +786,16 @@ TR.update({
 "Requires an RTX 20 series or newer card and a current driver. In the NVIDIA App turn on Graphics > RTX Video Enhancement > Super Resolution; the quality level (1-4) is also chosen there. Adds about one frame of delay.": "RTX 20 serisi veya daha yeni bir kart ve güncel sürücü gerekir. NVIDIA Uygulaması'nda Grafikler > RTX Video Geliştirme > Süper Çözünürlük'ü açın; kalite seviyesi (1-4) de oradan seçilir. Yaklaşık bir kare gecikme ekler.",
 "F11 fullscreen · S screenshot · R record · F9 save replay · T translate · V RTX VSR · E picture mode · P mini window · M studio / game mode · Tab settings · H hide · Esc back": "F11 tam ekran · S ekran görüntüsü · R kayıt · F9 tekrarı kaydet · T çeviri · V RTX VSR · E görüntü modu · P mini pencere · M stüdyo / oyun modu · Tab sekmeler · H gizle · Esc geri",
 })
+
+# v1.7.1
+TR.update({
+"Show as 16:9": "16:9 göster",
+"The PS5 always sends 16:9. Turn on if your card delivers a slightly wider picture (e.g. 2048 × 1080) and the image looks stretched.": "PS5 her zaman 16:9 gönderir. Kartınız biraz daha geniş bir görüntü veriyorsa (ör. 2048 × 1080) ve görüntü yayvan görünüyorsa açın.",
+"Your screen is not larger than the capture, so RTX VSR works as Smart SR: %1 → %2 · %3 ms": "Ekranınız capture'dan büyük değil, RTX VSR Akıllı SR olarak çalışıyor: %1 → %2 · %3 ms",
+"RTX VSR enlarges the picture to your screen's resolution. If your screen is not larger than the capture, it automatically rebuilds the picture like Smart SR.": "RTX VSR görüntüyü ekranınızın çözünürlüğüne büyütür. Ekranınız capture'dan büyük değilse görüntüyü otomatik olarak Akıllı SR gibi yeniden oluşturur.",
+"RTX VSR cannot keep up (%1 ms per frame). Choose a lighter \"Rebuild from\" level or turn it off (V).": "RTX VSR yetişemiyor (kare başına %1 ms). Daha hafif bir \"Şuradan yeniden oluştur\" seviyesi seçin ya da kapatın (V).",
+"The card cannot deliver this mode at full speed (%1 of %2 fps, %3 dropped frames in 10 s). Choose a lower mode in Source, e.g. 1920 × 1080 at 30 fps or 1280 × 720 at 60 fps.": "Kart bu modu tam hızda veremiyor (%2 fps yerine %1 fps, 10 sn'de %3 düşen kare). Kaynak sekmesinden daha düşük bir mod seçin, ör. 1920 × 1080 30 fps veya 1280 × 720 60 fps.",
+"This is a USB 2.0 card: it cannot send 1080p at 50-60 fps without compression (MJPEG).": "Bu bir USB 2.0 kart: 1080p'yi 50-60 fps'de sıkıştırmadan (MJPEG olmadan) gönderemez.",
+"Modes": "Modlar",
+"Show every mode of the card": "Kartın tüm modlarını göster",
+})
