@@ -29,6 +29,9 @@ Rectangle {
         property string audioDeviceId: "__auto__"
         property real volume: 1.0
         property int enhanceMode: 1
+        property int audioDelayMs: 0
+        property bool levelsFix: false
+        property int denoiseMode: 1   // 0 off, 1 auto (MJPEG only), 2 on
     }
 
     MediaDevices { id: devices }
@@ -53,6 +56,9 @@ Rectangle {
     property bool uiVisible: true
     property bool panelOpen: false
     property bool recording: recorder.recorderState === MediaRecorder.RecordingState
+    property bool recordAudio: false   // the capture session only opens the audio input while recording
+    readonly property bool isMjpeg: currentFormat ? Number(currentFormat.pixelFormat) === pixelFormatJpeg : false
+    readonly property real denoiseAmount: store.denoiseMode === 2 ? 0.7 : (store.denoiseMode === 1 && isMjpeg ? 0.55 : 0.0)
     property bool fullscreen: Chiaki.window.visibility === Window.FullScreen
 
     // physical pixels of the screen the window is on
@@ -88,6 +94,19 @@ Rectangle {
     function modeKey(f) { return f ? (f.resolution.width + "x" + f.resolution.height + "@" + fps(f)) : ""; }
     function modeLabel(f) { return f ? (f.resolution.width + " × " + f.resolution.height + "  ·  " + fps(f) + " fps") : ""; }
     function isRaw(f) { return Number(f.pixelFormat) !== pixelFormatJpeg; }
+    function pixelFormatName(f) {
+        if (!f)
+            return "";
+        switch (Number(f.pixelFormat)) {
+        case 29: return "MJPEG";
+        case 18: return "NV12";
+        case 17: return "YUY2";
+        case 16: return "UYVY";
+        case 26: return "P010";
+        case 13: return "I420";
+        default: return qsTr("RAW");
+        }
+    }
 
     // Collapse the driver's long list: one entry per resolution (>= 720p, >= 30 fps) with its
     // highest frame rate; for equal modes prefer uncompressed (lower latency, no JPEG artifacts).
@@ -183,7 +202,8 @@ Rectangle {
             return;
         }
         recorder.outputLocation = StandardPaths.writableLocation(StandardPaths.MoviesLocation) + "/" + Qt.application.name + "_" + timestamp() + ".mp4";
-        recorder.record();
+        recordAudio = currentAudio !== null;
+        Qt.callLater(() => recorder.record());
     }
 
     function toggleFullscreen() {
@@ -249,8 +269,9 @@ Rectangle {
             onErrorOccurred: (error, errorString) => view.showStatus(qsTr("Capture card error: %1").arg(errorString)
                 + "\n" + qsTr("Close other apps that use the card (OBS, Discord, camera app) and check Windows Settings > Privacy > Camera > allow desktop apps."))
         }
-        audioInput: view.currentAudio ? audioIn : null
-        audioOutput: view.currentAudio ? audioOut : null
+        // Live sound goes through AudioPassthrough (low latency, drift-free); the session
+        // only needs the audio input while recording.
+        audioInput: view.recordAudio && view.currentAudio ? audioIn : null
         videoOutput: videoOutput
         imageCapture: ImageCapture {
             id: imageCapture
@@ -269,7 +290,9 @@ Rectangle {
             onRecorderStateChanged: {
                 if (recorderState === MediaRecorder.RecordingState)
                     view.showStatus(qsTr("Recording..."));
-                else if (recorderState === MediaRecorder.StoppedState && actualLocation.toString() !== "")
+                if (recorderState === MediaRecorder.StoppedState)
+                    view.recordAudio = false;
+                if (recorderState === MediaRecorder.StoppedState && actualLocation.toString() !== "")
                     view.showStatus(qsTr("Recording saved: %1").arg(decodeURIComponent(actualLocation.toString().replace(/^file:\/\/\/?/, ""))));
             }
             onErrorOccurred: (error, errorString) => view.showStatus(qsTr("Recording failed: %1").arg(errorString))
@@ -279,7 +302,14 @@ Rectangle {
     Binding { target: camera; property: "cameraFormat"; value: view.currentFormat; when: view.currentFormat !== null }
 
     AudioInput { id: audioIn; device: view.currentAudio ? view.currentAudio : devices.defaultAudioInput; volume: 1.0 }
-    AudioOutput { id: audioOut; volume: store.volume; muted: store.volume <= 0.001 }
+    AudioPassthrough {
+        id: monitor
+        device: view.currentAudio ? view.currentAudio : devices.defaultAudioInput
+        active: view.currentAudio !== null && view.currentDevice !== null
+        volume: store.volume
+        delayMs: store.audioDelayMs
+        onErrorStringChanged: if (errorString !== "") view.showStatus(errorString)
+    }
 
     VideoOutput {
         id: videoOutput
@@ -287,12 +317,14 @@ Rectangle {
         fillMode: VideoOutput.PreserveAspectFit
 
         // GPU picture enhancement (sharpening / color) rendered at screen resolution
-        layer.enabled: view.enhance.sharp > 0 || view.enhance.sat !== 1.0 || view.enhance.con !== 1.0
+        layer.enabled: view.enhance.sharp > 0 || view.enhance.sat !== 1.0 || view.enhance.con !== 1.0 || store.levelsFix || view.denoiseAmount > 0
         layer.smooth: true
         layer.effect: ShaderEffect {
             property real sharpness: view.enhance.sharp
             property real saturation: view.enhance.sat
             property real contrast: view.enhance.con
+            property real levels: store.levelsFix ? 1.0 : 0.0
+            property real denoise: view.denoiseAmount
             property point texel: Qt.point(1.0 / Math.max(1, width), 1.0 / Math.max(1, height))
             fragmentShader: "qrc:/shaders/capture_enhance.frag.qsb"
         }
@@ -371,7 +403,7 @@ Rectangle {
             }
             Label { text: view.recording ? qsTr("REC") : qsTr("LIVE"); font.bold: true; font.letterSpacing: 1.5; font.pixelSize: 14 }
             Label { text: "·"; opacity: 0.5 }
-            Label { text: view.modeLabel(view.currentFormat); font.pixelSize: 14; opacity: 0.85 }
+            Label { text: view.modeLabel(view.currentFormat) + "  ·  " + view.pixelFormatName(view.currentFormat); font.pixelSize: 14; opacity: 0.85 }
             Label { text: "·"; opacity: 0.5 }
             Label { text: view.enhance.name; font.pixelSize: 14; color: view.accent }
         }
@@ -530,6 +562,34 @@ Rectangle {
                     }
                 }
 
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 6
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Label { text: qsTr("Fix washed-out colors"); font.pixelSize: 15 }
+                        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Turn on if blacks look grey (limited RGB range). Or set PS5 Video Output > RGB Range to match."); font.pixelSize: 12; opacity: 0.6 }
+                    }
+                    Switch { checked: store.levelsFix; focusPolicy: Qt.NoFocus; onToggled: store.levelsFix = checked }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Label { text: qsTr("Compression noise reduction"); font.pixelSize: 15 }
+                        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: view.isMjpeg ? qsTr("This mode is MJPEG compressed: noise reduction helps.") : qsTr("This mode is uncompressed: not needed."); font.pixelSize: 12; opacity: 0.6 }
+                    }
+                    ComboBox {
+                        Layout.preferredWidth: 150
+                        focusPolicy: Qt.NoFocus
+                        model: [qsTr("Off"), qsTr("Auto"), qsTr("On")]
+                        currentIndex: store.denoiseMode
+                        onActivated: (i) => store.denoiseMode = i
+                    }
+                }
+
                 SectionTitle { text: qsTr("AUDIO") }
                 ComboBox {
                     Layout.fillWidth: true
@@ -550,6 +610,23 @@ Rectangle {
                         onMoved: store.volume = value
                     }
                     Label { text: Math.round(store.volume * 100) + "%"; opacity: 0.7; Layout.preferredWidth: 44 }
+                }
+                Label { text: qsTr("Lip sync: delay audio by %1 ms").arg(store.audioDelayMs); font.pixelSize: 15; Layout.topMargin: 4 }
+                Slider {
+                    Layout.fillWidth: true
+                    enabled: view.currentAudio !== null
+                    from: 0; to: 300; stepSize: 10
+                    value: store.audioDelayMs
+                    focusPolicy: Qt.NoFocus
+                    onMoved: store.audioDelayMs = Math.round(value)
+                }
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 12
+                    opacity: 0.6
+                    text: (monitor.running ? qsTr("Current audio latency: ~%1 ms.").arg(monitor.latencyMs) + " " : "")
+                          + qsTr("If the sound comes before the picture, increase the delay until it matches.")
                 }
 
                 SectionTitle { text: qsTr("SHORTCUTS") }

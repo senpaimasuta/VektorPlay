@@ -54,6 +54,8 @@ set(SOURCE_FILES
 	src/qmlsvgprovider.cpp
 	include/systemdinhibit.h
 	src/systemdinhibit.cpp
+	include/audiopassthrough.h
+	src/audiopassthrough.cpp
 	)
 set(RESOURCE_FILES "")
 

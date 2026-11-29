@@ -1,6 +1,17 @@
 <?xml version='1.0' encoding='utf-8'?>
 <TS version="2.1" language="tr_TR">
 <context>
+    <name>AudioPassthrough</name>
+    <message>
+        <source>No audio output device</source>
+        <translation>Ses çıkış aygıtı yok</translation>
+    </message>
+    <message>
+        <source>Could not open the capture card audio (%1)</source>
+        <translation>Capture card sesi açılamadı (%1)</translation>
+    </message>
+</context>
+<context>
     <name>AutoConnectView</name>
     <message>
         <source>Cancelling connection...</source>
@@ -184,6 +195,54 @@
     <message>
         <source>F11 fullscreen · S screenshot · R record · E picture mode · Tab settings · H hide · Esc back</source>
         <translation>F11 tam ekran · S ekran görüntüsü · R kayıt · E görüntü modu · Tab ayarlar · H gizle · Esc geri</translation>
+    </message>
+    <message>
+        <source>RAW</source>
+        <translation>HAM</translation>
+    </message>
+    <message>
+        <source>Fix washed-out colors</source>
+        <translation>Soluk renkleri düzelt</translation>
+    </message>
+    <message>
+        <source>Turn on if blacks look grey (limited RGB range). Or set PS5 Video Output &gt; RGB Range to match.</source>
+        <translation>Siyahlar gri görünüyorsa açın (sınırlı RGB aralığı). Ya da PS5'te Video Çıkışı &gt; RGB Aralığı ayarını eşleştirin.</translation>
+    </message>
+    <message>
+        <source>Compression noise reduction</source>
+        <translation>Sıkıştırma gürültüsü azaltma</translation>
+    </message>
+    <message>
+        <source>This mode is MJPEG compressed: noise reduction helps.</source>
+        <translation>Bu mod MJPEG sıkıştırmalı: gürültü azaltma faydalı olur.</translation>
+    </message>
+    <message>
+        <source>This mode is uncompressed: not needed.</source>
+        <translation>Bu mod sıkıştırmasız: gerekmez.</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Kapalı</translation>
+    </message>
+    <message>
+        <source>Auto</source>
+        <translation>Otomatik</translation>
+    </message>
+    <message>
+        <source>On</source>
+        <translation>Açık</translation>
+    </message>
+    <message>
+        <source>Lip sync: delay audio by %1 ms</source>
+        <translation>Ses senkronu: sesi %1 ms geciktir</translation>
+    </message>
+    <message>
+        <source>Current audio latency: ~%1 ms.</source>
+        <translation>Şu anki ses gecikmesi: ~%1 ms.</translation>
+    </message>
+    <message>
+        <source>If the sound comes before the picture, increase the delay until it matches.</source>
+        <translation>Ses görüntüden önce geliyorsa, eşleşene kadar gecikmeyi artırın.</translation>
     </message>
 </context>
 <context>

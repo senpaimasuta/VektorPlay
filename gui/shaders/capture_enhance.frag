@@ -10,6 +10,8 @@ layout(std140, binding = 0) uniform buf {
     float sharpness;   // 0 = off .. 1 = strong
     float saturation;  // 1 = neutral
     float contrast;    // 1 = neutral
+    float levels;      // 1 = expand limited range (16-235) to full range (fixes a washed-out picture)
+    float denoise;     // 0 .. 1: smooth compression (MJPEG) noise on flat areas, keep edges
     vec2 texel;        // 1.0 / source size in pixels
 };
 
@@ -24,6 +26,14 @@ void main()
     vec3 e = texture(source, uv + vec2(texel.x, 0.0)).rgb;
     vec3 s = texture(source, uv + vec2(0.0, texel.y)).rgb;
 
+    if (denoise > 0.001) {
+        // edge-aware smoothing: only where the neighbourhood is flat
+        vec3 avg = (c * 4.0 + n + w + e + s) * 0.125;
+        vec3 d = max(max(abs(n - c), abs(s - c)), max(abs(w - c), abs(e - c)));
+        float flat_area = 1.0 - smoothstep(0.03, 0.12, max(d.r, max(d.g, d.b)));
+        c = mix(c, avg, denoise * flat_area);
+    }
+
     vec3 col = c;
     if (sharpness > 0.001) {
         vec3 mn = min(c, min(min(n, w), min(e, s)));
@@ -34,6 +44,9 @@ void main()
         vec3 wt = amp * peak;
         col = clamp((c + (n + w + e + s) * wt) / (1.0 + 4.0 * wt), 0.0, 1.0);
     }
+
+    if (levels > 0.5)
+        col = (col - 16.0 / 255.0) * (255.0 / 219.0);
 
     col = (col - 0.5) * contrast + 0.5;
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));

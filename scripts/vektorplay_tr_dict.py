@@ -536,3 +536,21 @@ TR.update({
 "reload + clear cookies": "yenile + çerezleri temizle",
 "Use external browser": "Harici tarayıcı kullan",
 })
+
+# v1.3: low-latency audio, colour range, noise reduction
+TR.update({
+"RAW": "HAM",
+"Fix washed-out colors": "Soluk renkleri düzelt",
+"Turn on if blacks look grey (limited RGB range). Or set PS5 Video Output > RGB Range to match.": "Siyahlar gri görünüyorsa açın (sınırlı RGB aralığı). Ya da PS5'te Video Çıkışı > RGB Aralığı ayarını eşleştirin.",
+"Compression noise reduction": "Sıkıştırma gürültüsü azaltma",
+"This mode is MJPEG compressed: noise reduction helps.": "Bu mod MJPEG sıkıştırmalı: gürültü azaltma faydalı olur.",
+"This mode is uncompressed: not needed.": "Bu mod sıkıştırmasız: gerekmez.",
+"Off": "Kapalı",
+"Auto": "Otomatik",
+"On": "Açık",
+"Lip sync: delay audio by %1 ms": "Ses senkronu: sesi %1 ms geciktir",
+"Current audio latency: ~%1 ms.": "Şu anki ses gecikmesi: ~%1 ms.",
+"If the sound comes before the picture, increase the delay until it matches.": "Ses görüntüden önce geliyorsa, eşleşene kadar gecikmeyi artırın.",
+"No audio output device": "Ses çıkış aygıtı yok",
+"Could not open the capture card audio (%1)": "Capture card sesi açılamadı (%1)",
+})
