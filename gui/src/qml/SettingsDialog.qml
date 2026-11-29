@@ -3219,7 +3219,7 @@ DialogView {
                         <p>PS5 / PS4 Remote Play client for Windows.</p>
                         <h3>Based on chiaki-ng %3</h3> by Street Pea
                         <h3>Fork of Chiaki</h3> by Florian Markl at version 2.1.1
-                        <p>Source code: see the project repository (AGPL-3.0).</p>
+                        <p>Source code: github.com/senpaimasuta/VektorPlay (AGPL-3.0).</p>
 
                         <p>This program is free software: you can redistribute it and/or modify
                         it under the terms of the GNU Affero General Public License version 3

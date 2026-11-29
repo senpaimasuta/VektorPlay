@@ -4,7 +4,7 @@
 #define MyAppName "VektorPlay"
 #define MyAppPublisher "VektorPlay contributors"
 ; Kendi GitHub depo adresinizle degistirin:
-#define MyAppURL "https://github.com/KULLANICI_ADINIZ/VektorPlay"
+#define MyAppURL "https://github.com/senpaimasuta/VektorPlay"
 #define MyAppExeName "VektorPlay.exe"
 #define MyAppPath "..\VektorPlay-Win"
 #define MyAppVersion() \
