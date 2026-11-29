@@ -27,6 +27,7 @@ jobs:
       sdl2_compat_tag: 2.32.74
       # CMake 4 on the runner rejects old cmake_minimum_required() in older vcpkg ports
       CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+      VCPKG_KEEP_ENV_VARS: "CMAKE_POLICY_VERSION_MINIMUM"
 
     defaults:
       run:
