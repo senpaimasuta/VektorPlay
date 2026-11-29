@@ -1,0 +1,60 @@
+<p align="center"><img src="gui/chiaking.png" width="140" alt="VektorPlay"></p>
+
+# VektorPlay
+
+**Windows için ücretsiz, açık kaynak PS5 / PS4 Remote Play istemcisi.**
+PlayStation konsolunuzu bilgisayarınıza yayınlayın: düşük gecikme, yüksek bit hızı, HDR ve GPU ile büyütme.
+
+VektorPlay, açık kaynak [chiaki-ng](https://github.com/streetpea/chiaki-ng) projesinin üzerine kurulmuştur. Sony'nin resmi uygulaması değildir ve Sony Interactive Entertainment ile bir bağlantısı yoktur.
+
+## Öne çıkanlar
+
+- **Tek tık kalite profilleri** (Ayarlar > Yayın)
+  - **Maksimum Kalite:** 1080p 60 fps, HEVC, evde 50 Mbps / uzaktan 20 Mbps, FSR / FSRCNNX ile ekran çözünürlüğüne büyütme
+  - **Dengeli** (varsayılan): 1080p 60 fps, HEVC, evde 30 Mbps / uzaktan 15 Mbps, yüksek kaliteli görüntüleme
+  - **Düşük Gecikme:** rekabetçi oyunlar ve zayıf ağlar için en hızlı görüntüleme
+- **Kutudan çıktığı gibi yüksek kalite:** varsayılanlar 1080p, HEVC ve yüksek bit hızı
+- **HDR** (H265 HDR kodeği, Vulkan görüntüleyici ile)
+- **Türkçe arayüz:** Windows dili Türkçe ise otomatik açılır
+- DualSense titreşim ve adaptif tetik desteği (kontrolcü USB ile bağlıyken), klavye/fare ile oynama, PSN üzerinden ev dışından bağlantı, konsolu uyandırma
+- Windows installer ve portable (kurulumsuz) sürüm
+
+> **Görüntü kalitesi hakkında not:** PS5, Remote Play görüntüsünü en fazla **1080p 60 fps** gönderir (bu konsolun sınırıdır, hiçbir istemci aşamaz). 1440p/4K ekranlarda VektorPlay görüntüyü GPU ile büyütür; "Maksimum Kalite" profili bunun için FSR / FSRCNNX kullanır.
+
+## Kurulum (kullanıcılar için)
+
+1. [Releases](../../releases) sayfasından `VektorPlay-windows-installer.exe` dosyasını indirip kurun (veya kurulumsuz `portable` zip'i açın).
+2. PS5'te Remote Play'i açın: **Ayarlar > Sistem > Uzaktan Oynatma** (Settings > System > Remote Play) bölümünden etkinleştirin. Konsolu uzaktan uyandırabilmek için **Ayarlar > Sistem > Güç Tasarrufu > Dinlenme Modunda Kullanılabilen Özellikler** (Features Available in Rest Mode) altında internet bağlantısını sürdürmeyi ve PS5'in ağ üzerinden açılmasını etkinleştirin.
+3. VektorPlay'i açın, PSN ile giriş yapın (otomatik kayıt) veya konsolda **Uzaktan Oynatma > Cihaz Bağla** (Link Device) ile gösterilen PIN'i girin.
+4. Konsola çift tıklayın ve oynayın. Yayın menüsü: **L1 + R1 + L3 + R3** (veya klavyede Ctrl+O).
+
+**En iyi sonuç için:** PS5'i kabloyla modeme bağlayın, bilgisayar tarafında da kablo veya 5 GHz Wi-Fi kullanın. Görüntü takılıyorsa "Dengeli" veya "Düşük Gecikme" profiline geçin. Vulkan sorunu olursa Başlat menüsündeki **VektorPlay (OpenGL)** kısayolunu kullanın.
+
+## Derleme ve yayınlama (geliştiriciler için)
+
+Windows sürümü GitHub Actions ile otomatik derlenir (`.github/workflows/vektorplay-windows.yml`):
+
+- `main` dalına her push → test derlemesi (Actions > ilgili çalışma > Artifacts)
+- `v1.0.0` gibi bir etiket push'u → installer + portable zip derlenir ve **GitHub Release** olarak yayınlanır
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+Sürüm numarası ve uygulama adı kök `CMakeLists.txt` içinde (`APP_VERSION_*`, `APP_BRAND_NAME`). Installer bilgileri `scripts/vektorplay.iss` içinde.
+
+Arayüz metinleri değiştiğinde Türkçe çeviriyi güncellemek için: `scripts/update-translations.sh` (çeviriler `scripts/vektorplay_tr_dict.py` içinde).
+
+## Lisans ve teşekkür
+
+VektorPlay, **GNU AGPL-3.0** (OpenSSL istisnasıyla) lisanslıdır; ayrıntılar için `LICENSES/` klasörüne bakın. Programı dağıtırken kaynak kodunu da erişilebilir tutmanız gerekir (bu depo bu amaçla herkese açık olmalıdır).
+
+- [chiaki-ng](https://github.com/streetpea/chiaki-ng) — Street Pea ve katkıda bulunanlar (temel aldığımız sürüm: 1.10.1). Orijinal README: [README-chiaki-ng.md](README-chiaki-ng.md)
+- [Chiaki](https://git.sr.ht/~thestr4ng3r/chiaki) — Florian Märkl
+
+PlayStation, PS5, PS4 ve DualSense, Sony Interactive Entertainment Inc.'in ticari markalarıdır.
+
+## Değişiklikler (chiaki-ng'ye göre)
+
+Bu sürüm chiaki-ng 1.10.1 (Kasım 2026) üzerinde şu değişiklikleri içerir: yeni ad ve görsel kimlik, tek tık kalite profilleri, yüksek kaliteli varsayılan yayın ayarları, Türkçe arayüz ve çeviri altyapısı, ilk açılışta Steam sorusu yerine PSN bağlantı teklifi, uygulamaya ait sürüm numarası ve Windows için otomatik derleme/yayın hattı.
